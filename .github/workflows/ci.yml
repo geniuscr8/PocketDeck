@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Syntax-check extension scripts
+        run: |
+          set -e
+          for f in js/*.js offscreen/automation/automation-record.js pages/help/docs.js tools/mf_convert.js tests/cdp-triggers-test.js tests/cdp-crawl-fullpage-test.js tests/cdp-panel-screenshot.js; do
+            echo "checking $f"
+            node --check "$f"
+          done
+
+      - name: Validate manifest and references
+        run: |
+          python3 - <<'PYEOF'
+          import json, pathlib, sys
+          m = json.load(open("manifest.json"))
+          errors = []
+          if m.get("name") != "PocketDeck": errors.append("manifest name is not PocketDeck")
+          if m.get("default_locale") != "en": errors.append("default_locale is not en")
+          en = pathlib.Path("_locales/en/messages.json")
+          if not en.exists(): errors.append("missing _locales/en/messages.json")
+          else: json.load(open(en))
+          locales = sorted(p.name for p in pathlib.Path("_locales").iterdir())
+          if locales != ["en"]: errors.append(f"expected English-only locales, found {locales}")
+          for perm in ["downloads", "alarms", "tabCapture", "storage"]:
+              if perm not in m.get("permissions", []): errors.append(f"missing permission {perm}")
+          for cs in m.get("content_scripts", []):
+              for js in cs.get("js", []):
+                  if not pathlib.Path(js).exists(): errors.append(f"content script missing: {js}")
+          for size, path in m.get("icons", {}).items():
+              if not pathlib.Path(path).exists(): errors.append(f"icon missing: {path}")
+          bg = m.get("background", {}).get("service_worker")
+          if not bg or not pathlib.Path(bg).exists(): errors.append(f"service worker missing: {bg}")
+          frames = len(list(pathlib.Path("assets/devices").glob("*/device.png")))
+          if frames < 100: errors.append(f"expected >=100 device frames, found {frames}")
+          for needle in ['data-tab="howto"', 'data-tab="features"', 'data-tab="functions"', 'data-tab="details"']:
+              if needle not in pathlib.Path("pages/help/docs.html").read_text():
+                  errors.append(f"docs.html missing tab {needle}")
+          if "Pocket DECK" not in pathlib.Path("js/popup.js").read_text():
+              errors.append("popup header not rebranded")
+          if errors:
+              print("\n".join(errors)); sys.exit(1)
+          print(f"manifest OK; device frames: {frames}; locales: {locales}")
+          PYEOF
+
+      - name: Build release zip (smoke test)
+        run: |
+          zip -qr /tmp/PocketDeck.zip . -x ".git/*" ".github/*"
+          unzip -t /tmp/PocketDeck.zip | tail -1
+          unzip -l /tmp/PocketDeck.zip | grep -E "PocketDeck|manifest.json" | head -3 || true

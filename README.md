@@ -17,7 +17,7 @@ are MIT-licensed ([LICENSE](LICENSE)).
 
 ## Install
 
-1. Download `PocketDeck.zip` from the [v1.1.0 release](https://github.com/geniuscr8/PocketDeck/releases/tag/v1.1.0)
+1. Download `PocketDeck.zip` from the [v1.1.0 release](https://github.com/geniuscr8/PocketDeck/releases/tag/v1.2.0)
    (or clone this repo) and unzip it.
 2. Open `chrome://extensions`, enable **Developer mode**.
 3. **Load unpacked** → select the `PocketDeck` folder.
@@ -95,6 +95,8 @@ scroll tour), in one of three modes:
 - **Record all pages** — one continuous recording while auto-visiting.
 - **Record per page** — one clip per page.
 
+Every crawl also downloads an HTML report (`mf-crawl-report-*.html`) with a thumbnail and filename for each visited page.
+
 ### Scheduling
 
 Periodic captures (1/5/15/60 min) and optional auto-capture shortly after
@@ -133,6 +135,11 @@ were intentionally removed with the vendor cloud.
 - `tests/` — CDP verification scripts (triggers, crawl full-page batch, panel
   screenshot) plus the local 3-page test site and its server. They drive a
   headless Chromium with the unpacked extension over remote debugging.
+- `.github/workflows/ci.yml` — CI on every push/PR: syntax checks, manifest
+  validation (English-only locales, permissions, frame count, docs tabs) and
+  a release-zip smoke build.
+- `docs/VERIFICATION.md` — the manual desktop-Chrome checklist for the flows
+  headless testing cannot grant (toolbar activation, recording).
 - The vendor bundles are minified upstream code; PocketDeck modules are
   appended to `js/background.js` and kept in separate files
   (`js/automation.js`, `offscreen/automation/`) so the seams stay visible.

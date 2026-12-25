@@ -129,9 +129,11 @@ var n=r("1fb5"),a=r("9152"),i=r("e3db");function o(){try{var e=new Uint8Array(1)
         return await blobToDataUrl(blob);
       });
       await download(url, base + "-fullpage." + format);
+      return { filename: base + "-fullpage." + format, dataUrl: url };
     } else {
       const dataUrl = await withDeviceWindow(tabId, device, () => captureVisible(tabId, format));
       await download(dataUrl, base + "." + format);
+      return { filename: base + "." + format, dataUrl };
     }
     logToTab(senderTabId, "saved " + base + "." + format + (device ? " (" + device.slug + ")" : ""));
   }
@@ -606,28 +608,85 @@ var n=r("1fb5"),a=r("9152"),i=r("e3db");function o(){try{var e=new Uint8Array(1)
     }
     return visited;
   }
-  async function fullpageBatch(opts, logTabId) {
+    function escHtml(s) {
+    return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function blobToDataUrlCrawl(blob) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+      r.readAsDataURL(blob);
+    });
+  }
+  async function thumbFromDataUrl(dataUrl) {
+    if (!dataUrl) return null;
+    try {
+      const blob = await (await fetch(dataUrl)).blob();
+      const bmp = await createImageBitmap(blob);
+      const scale = Math.min(1, 320 / bmp.width);
+      const cv = new OffscreenCanvas(Math.max(1, Math.round(bmp.width * scale)), Math.max(1, Math.round(bmp.height * scale)));
+      cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height);
+      bmp.close();
+      const out = await cv.convertToBlob({ type: "image/jpeg", quality: 0.72 });
+      return await blobToDataUrlCrawl(out);
+    } catch (e) { return null; }
+  }
+  async function captureThumb(tabId) {
+    try {
+      const tab = await chrome.tabs.get(tabId);
+      const url = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "jpeg", quality: 70 });
+      return await thumbFromDataUrl(url);
+    } catch (e) { return null; }
+  }
+  async function downloadReport(opts, entries, logTabId) {
+    if (!entries || !entries.length) return;
+    const when = new Date().toISOString();
+    const rows = entries.map(en =>
+      "<section><h3><a href=\"" + escHtml(en.url) + "\">" + escHtml(en.url) + "</a></h3>" +
+      (en.file ? "<p>File: <code>" + escHtml(en.file) + "</code></p>" : "") +
+      (en.thumb ? "<img src=\"" + en.thumb + "\" style=\"max-width:640px;border:1px solid #bbb\">" : "") +
+      "</section>"
+    ).join("\n");
+    const html = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>PocketDeck crawl report " + when + "</title>" +
+      "<style>body{font:14px system-ui,sans-serif;margin:24px;color:#111;background:#fafafa}section{margin:0 0 28px}code{background:#eee;padding:1px 5px;border-radius:4px}img{border-radius:6px}</style></head><body>" +
+      "<h1>PocketDeck crawl report</h1><p>" + when + " · mode: " + escHtml(opts.mode || "fullpage") + " · pages: " + entries.length + "</p>" + rows + "</body></html>";
+    const url = await blobToDataUrlCrawl(new Blob([html], { type: "text/html;charset=utf-8" }));
+    await chrome.downloads.download({ url, filename: "mf-crawl-report-" + when.replace(/[:.]/g, "-") + ".html", saveAs: false });
+    logToTab(logTabId, "crawl report saved");
+  }
+async function fullpageBatch(opts, logTabId) {
+    const entries = [];
     await crawlPages(opts.tabId, opts, logTabId, async (tabId, url) => {
-      await self.__mfAutomation.doCapture(tabId, { fullPage: true, format: opts.format || "png", device: opts.device || null, fileBase: fileSlug(url) }, logTabId);
+      const r = await self.__mfAutomation.doCapture(tabId, { fullPage: true, format: opts.format || "png", device: opts.device || null, fileBase: fileSlug(url) }, logTabId);
+      entries.push({ url, file: (r && r.filename) || fileSlug(url), thumb: r && r.dataUrl ? await thumbFromDataUrl(r.dataUrl) : null });
     }, false);
+    await downloadReport(Object.assign({}, opts, { mode: "fullpage" }), entries, logTabId).catch(() => {});
   }
   async function crawlRecord(opts, logTabId) {
+    const entries = [];
     if (opts.mode === "perPage") {
       await crawlPages(opts.tabId, opts, logTabId, async (tabId, url) => {
-        await self.__mfAutomation.startRecording(tabId, { format: opts.format || "mp4", fileBase: fileSlug(url) + "-rec" }, logTabId);
+        const thumb = await captureThumb(tabId);
+        const fmt = opts.format || "mp4";
+        await self.__mfAutomation.startRecording(tabId, { format: fmt, fileBase: fileSlug(url) + "-rec" }, logTabId);
         await sleep((opts.secondsPerPage || 5) * 1000);
         await self.__mfAutomation.stopRecording();
         await sleep(600);
+        entries.push({ url, file: fileSlug(url) + "-rec." + fmt, thumb });
       }, true);
+      await downloadReport(opts, entries, logTabId).catch(() => {});
     } else {
-      // Continuous: one recording on the start tab while it auto-visits links.
       const startTabId = opts.tabId;
       await waitContent(startTabId, 8000).catch(() => {});
       await self.__mfAutomation.startRecording(startTabId, { format: opts.format || "mp4" }, logTabId);
       try {
-        await crawlPages(startTabId, opts, logTabId, async () => {}, true);
+        await crawlPages(startTabId, opts, logTabId, async (tabId, url) => {
+          entries.push({ url, file: "(single continuous recording)", thumb: await captureThumb(tabId) });
+        }, true);
       } finally {
         await self.__mfAutomation.stopRecording().catch(() => {});
+        await downloadReport(opts, entries, logTabId).catch(() => {});
       }
     }
   }
