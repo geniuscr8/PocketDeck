@@ -45,7 +45,8 @@ jobs:
           for needle in ['data-tab="howto"', 'data-tab="features"', 'data-tab="functions"', 'data-tab="details"']:
               if needle not in pathlib.Path("pages/help/docs.html").read_text():
                   errors.append(f"docs.html missing tab {needle}")
-          if "Pocket DECK" not in pathlib.Path("js/popup.js").read_text():
+          popup_src = pathlib.Path("js/popup.js").read_text()
+          if '"Pocket "' not in popup_src or '"DECK"' not in popup_src:
               errors.append("popup header not rebranded")
           if errors:
               print("\n".join(errors)); sys.exit(1)
