@@ -54,7 +54,10 @@ the toolbar context menu (**PocketDeck - Documentation**):
   screenshots**, downloaded to your default download folder.
 - Recording to **MP4** (native when preset before recording), **WebM**, or
   locally converted **GIF**. Recording needs the extension invoked on the tab
-  first (toolbar click or Ctrl+Shift+K) — Chrome's `activeTab` rule.
+  first (toolbar click or Ctrl+Shift+K) — Chrome's `activeTab` rule. Enable the
+panel's **Watermark** option (custom text, position — center diagonal or
+top/bottom corners — and opacity) to burn it into screenshots, GIFs and
+recordings.
 
 ### Workflows
 
