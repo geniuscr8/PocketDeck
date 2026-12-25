@@ -249,6 +249,10 @@ var n=r("1fb5"),a=r("9152"),i=r("e3db");function o(){try{var e=new Uint8Array(1)
     const senderTabId = sender.tab ? sender.tab.id : null;
     (async () => {
       switch (msg.action) {
+        case "mf-auto-open-docs": {
+          await chrome.tabs.create({ url: chrome.runtime.getURL("pages/help/docs.html") });
+          sendResponse({ ok: true }); break;
+        }
         case "mf-auto-toggle-panel": {
           const id = senderTabId != null ? senderTabId : await activeTabId();
           if (id != null) await chrome.tabs.sendMessage(id, { action: "mf-auto-toggle-panel" }).catch(() => {});
@@ -627,6 +631,12 @@ var n=r("1fb5"),a=r("9152"),i=r("e3db");function o(){try{var e=new Uint8Array(1)
       }
     }
   }
+  try {
+    chrome.contextMenus.create({ id: "mf-open-docs", title: "PocketDeck - Documentation", contexts: ["action"] }, () => { void chrome.runtime.lastError; });
+    chrome.contextMenus.onClicked.addListener(info => {
+      if (info.menuItemId === "mf-open-docs") chrome.tabs.create({ url: chrome.runtime.getURL("pages/help/docs.html") });
+    });
+  } catch (e) {}
   self.__mfCrawl = { fullpageBatch, crawlRecord, crawlPages, fileSlug };
   chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (!msg || typeof msg.action !== "string" || !msg.action.startsWith("mf-crawl-")) return;

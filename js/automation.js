@@ -67,7 +67,7 @@
     '<label class="chk"><input type="checkbox" id="mf-crawl-scroll" checked> Scroll tour</label><label class="chk"><input type="checkbox" id="mf-crawl-same" checked> Same origin only</label>' +
     '<div class="row"><button id="mf-btn-crawl" title="Recording requires the extension invoked on this tab first (Ctrl+Shift+K or toolbar click)">Start site crawl</button></div>' +
     '<div id="mf-log"></div>' +
-    '<div class="row"><button id="mf-btn-close" class="secondary">Close</button></div>' +
+    '<div class="row"><button id="mf-btn-docs" class="secondary">Docs</button><button id="mf-btn-close" class="secondary">Close</button></div>' +
     "</div>";
   (document.body || document.documentElement).appendChild(host);
 
@@ -121,6 +121,7 @@
     var p = PRESETS[this.value];
     if (p) $("mf-steps").value = JSON.stringify(p, null, 2);
   });
+  $("mf-btn-docs").addEventListener("click", function () { send({ action: "mf-auto-open-docs" }); });
   $("mf-btn-close").addEventListener("click", function () { panel.classList.remove("open"); });
   $("mf-btn-capture").addEventListener("click", function () {
     send({ action: "mf-auto-capture", device: selectedDevice(), fullPage: $("mf-fullpage").checked, format: $("mf-fmt").value })

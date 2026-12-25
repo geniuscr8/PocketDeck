@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PocketDeck Documentation</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 15px/1.55 system-ui, sans-serif; margin: 0; background: #0f1216; color: #e8ecf1; }
+  header { padding: 20px 28px 0; }
+  h1 { margin: 0 0 4px; font-size: 24px; }
+  .sub { color: #9fb0c3; margin: 0 0 14px; }
+  nav.tabs { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 28px; border-bottom: 1px solid #2b333f; }
+  nav.tabs button { background: none; border: 1px solid #2b333f; border-bottom: 0; color: #c9d4e3;
+    border-radius: 8px 8px 0 0; padding: 8px 16px; cursor: pointer; font-size: 14px; }
+  nav.tabs button.active { background: #1a212b; color: #fff; font-weight: 600; }
+  main { padding: 18px 28px 40px; max-width: 920px; }
+  section.tabpage { display: none; }
+  section.tabpage.active { display: block; }
+  h2 { font-size: 18px; margin: 22px 0 8px; }
+  h3 { font-size: 15px; margin: 16px 0 6px; }
+  code { background: #1a212b; padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+  pre { background: #0b0e12; border: 1px solid #2b333f; border-radius: 8px; padding: 12px; overflow: auto; font-size: 12.5px; }
+  table { border-collapse: collapse; margin: 8px 0 16px; }
+  th, td { border: 1px solid #2b333f; padding: 6px 10px; text-align: left; font-size: 13.5px; }
+  th { background: #1a212b; }
+  a { color: #7db3ff; }
+  .note { border-left: 3px solid #2563eb; background: #131a24; padding: 8px 12px; margin: 12px 0; }
+  ul { margin: 6px 0 12px; padding-left: 22px; }
+  kbd { background: #1a212b; border: 1px solid #3a4452; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>PocketDeck Documentation</h1>
+  <p class="sub">Phone simulator, screen recorder &amp; automation for Chrome — device frames, screenshots, recording, workflows, triggers and site crawls.</p>
+</header>
+<nav class="tabs" id="tabs">
+  <button data-tab="howto" class="active">How to use</button>
+  <button data-tab="features">Features</button>
+  <button data-tab="functions">Functions</button>
+  <button data-tab="details">Details</button>
+</nav>
+<main>
+  <section class="tabpage active" id="tab-howto">
+    <h2>Getting started</h2>
+    <ol>
+      <li>Load the unpacked extension (or the release zip) via <code>chrome://extensions</code> → Developer mode → <b>Load unpacked</b>.</li>
+      <li>Open any http/https page and click the PocketDeck toolbar icon (or right-click → <i>PocketDeck — Documentation</i> is only for these docs; activation is the toolbar button) to turn the simulator on.</li>
+      <li>Pick a device, resize/rotate, and interact with the page inside the device frame.</li>
+    </ol>
+    <h2>Keyboard shortcuts</h2>
+    <table>
+      <tr><th>Shortcut</th><th>Action</th></tr>
+      <tr><td><kbd>Ctrl+Shift+K</kbd></td><td>Toggle the automation panel</td></tr>
+      <tr><td><kbd>Ctrl+Shift+S</kbd></td><td>Quick screenshot of the active tab</td></tr>
+      <tr><td><kbd>Ctrl+Shift+1</kbd> / <kbd>Ctrl+Shift+2</kbd></td><td>Run manual trigger rule 1 / 2</td></tr>
+      <tr><td><kbd>Ctrl+Shift+5</kbd>…<kbd>8</kbd></td><td>Built-in screenshot slots (simulator)</td></tr>
+    </table>
+    <h2>Everyday tasks</h2>
+    <h3>Capture a screenshot</h3>
+    <p>Use the simulator's screenshot button, the quick-screenshot shortcut, or the automation panel (<i>Capture</i>). Choose PNG/JPEG and tick <b>Full page</b> for a stitched full-page capture. Files download to your browser's download folder as <code>mf-…</code>.</p>
+    <h3>Record the screen</h3>
+    <p>In the panel, set seconds + format (MP4, WebM or GIF) and press <i>Start recording</i>. MP4 must be selected <b>before</b> recording for native capture; GIF is converted locally afterwards. Recording needs the extension invoked on the tab (toolbar click or Ctrl+Shift+K) — a standard Chrome restriction.</p>
+    <h3>Run a workflow</h3>
+    <p>Open the panel, pick a preset or paste steps JSON, and press <i>Run workflow</i>. Example — scroll, wait, capture:</p>
+    <pre>[{"action":"scroll","y":600},{"action":"wait","ms":400},
+ {"action":"screenshot","fullPage":true,"format":"png"}]</pre>
+    <h3>Automate with triggers</h3>
+    <p>In the panel's <i>Trigger automations</i> section, define rules like “when the URL matches <code>checkout</code>, capture”, “when the text <i>Thank you</i> appears, run steps…”, or “every 15 minutes, capture”. See the <b>Functions</b> tab for schemas.</p>
+    <h3>Crawl a whole site</h3>
+    <p>Panel → <i>Site crawl</i>: choose <b>Full-page screenshots</b> (every linked page, stitched), <b>Record all pages</b> (one continuous recording while auto-visiting), or <b>Record per page</b> (one clip per page). Set max pages/depth, same-origin only, and the scroll tour toggle.</p>
+  </section>
+
+  <section class="tabpage" id="tab-features">
+    <h2>Device simulation</h2>
+    <ul>
+      <li>100+ device profiles: phones, tablets, foldables, laptops, watches, TVs, kiosks — with UA/viewport spoofing, rotation, status bars and device frames.</li>
+      <li>All devices unlocked: no accounts, trials or feature gates.</li>
+    </ul>
+    <h2>Capture &amp; recording</h2>
+    <ul>
+      <li>Screenshots: framed, full-page (stitched), PNG/JPEG, batch matrix across every device.</li>
+      <li>Recording: MP4 (native when preset), WebM, or locally-converted GIF; mic/camera options in the simulator.</li>
+      <li>Everything downloads locally — no cloud uploads, no analytics.</li>
+    </ul>
+    <h2>Automation</h2>
+    <ul>
+      <li>Panel-driven workflows: click, fill, type, scroll, wait, wait-for, reload, navigate, screenshot, resize, record.</li>
+      <li>Trigger rules: URL match, element/text appears, element clicked, download started, interval, daily time, manual.</li>
+      <li>Scheduled captures and auto-capture on navigation.</li>
+      <li>Site crawl: auto-visit every link (same-origin) for full-page screenshot batches or tour recordings.</li>
+    </ul>
+    <div class="note">Deliberately absent: public share links and cloud device streaming. PocketDeck is local-only by design — your pages and captures never leave the machine except to sites you visit.</div>
+  </section>
+
+  <section class="tabpage" id="tab-functions">
+    <h2>Keyboard shortcuts</h2>
+    <table>
+      <tr><th>Shortcut</th><th>Function</th></tr>
+      <tr><td><kbd>Ctrl+Shift+K</kbd></td><td>Toggle automation panel</td></tr>
+      <tr><td><kbd>Ctrl+Shift+S</kbd></td><td>Quick screenshot (active tab)</td></tr>
+      <tr><td><kbd>Ctrl+Shift+1</kbd>, <kbd>Ctrl+Shift+2</kbd></td><td>Run manual trigger rules 1 and 2</td></tr>
+      <tr><td><kbd>Ctrl+Shift+5</kbd>–<kbd>8</kbd></td><td>Simulator screenshot slots 1–4</td></tr>
+      <tr><td><kbd>Ctrl+Shift+9</kbd>*</td><td>Start/stop simulator video capture</td></tr>
+    </table>
+    <p style="color:#9fb0c3">*Bound in the upstream command set where the browser allows it; rebindable at <code>chrome://extensions/shortcuts</code>.</p>
+
+    <h2>Workflow steps</h2>
+    <table>
+      <tr><th>Page-side (content)</th><th>Worker-side</th></tr>
+      <tr><td><code>click</code> {selector}</td><td><code>screenshot</code> {device?, fullPage?, format?}</td></tr>
+      <tr><td><code>fill</code> {selector, value}</td><td><code>resize</code> {device} / <code>restoreWindow</code></td></tr>
+      <tr><td><code>type</code> {selector, text, delay?}</td><td><code>record</code> {seconds, format}</td></tr>
+      <tr><td><code>scroll</code> {y?|selector}, <code>scrollTo</code> {x,y}</td><td></td></tr>
+      <tr><td><code>wait</code> {ms}, <code>waitFor</code> {selector|text}</td><td></td></tr>
+      <tr><td><code>reload</code>, <code>navigate</code> {url}</td><td></td></tr>
+    </table>
+    <p>Any step may carry <code>continueOnError: true</code> and <code>pause</code> (ms after the step). Workflows stop at the first failure otherwise; progress appears in the panel log.</p>
+
+    <h2>Trigger rules</h2>
+    <table>
+      <tr><th>Trigger type</th><th>Value meaning</th></tr>
+      <tr><td><code>url</code></td><td>Regular expression tested against the page URL (falls back to substring)</td></tr>
+      <tr><td><code>element</code></td><td>CSS selector; fires when it appears in the page</td></tr>
+      <tr><td><code>element-click</code></td><td>CSS selector; fires when a matching element is clicked</td></tr>
+      <tr><td><code>text</code></td><td>Substring of the visible page text</td></tr>
+      <tr><td><code>download</code></td><td>Substring matched against download filename/URL</td></tr>
+      <tr><td><code>interval</code></td><td>Minutes between automatic firings</td></tr>
+      <tr><td><code>daily</code></td><td><code>HH:MM</code> local time, once per day</td></tr>
+      <tr><td><code>manual</code></td><td>Panel Run button or Ctrl+Shift+1/2</td></tr>
+    </table>
+    <p>Rule actions: <code>capture</code> {device?, fullPage?, format?}, <code>steps</code> {steps:[…]}, <code>record</code> {seconds, format}, <code>openUrl</code> {url, newTab}, <code>reload</code>. Each rule has an <code>enabled</code> toggle and a cooldown (default 30 s) so a chatty page can't fire it in a loop.</p>
+
+    <h2>Site crawl options</h2>
+    <table>
+      <tr><th>Option</th><th>Meaning</th></tr>
+      <tr><td>Mode</td><td>Full-page screenshots / record all pages (one file) / record per page</td></tr>
+      <tr><td>Max pages · Depth</td><td>Visit budget and link-follow depth from the start page (BFS)</td></tr>
+      <tr><td>Same origin only</td><td>Stay on the starting site (recommended)</td></tr>
+      <tr><td>Scroll tour</td><td>Scroll each page before capture/recording segment</td></tr>
+      <tr><td>Seconds per page</td><td>Clip length in per-page recording mode</td></tr>
+    </table>
+
+    <h2>Developer messages</h2>
+    <p>Everything is driven by internal <code>chrome.runtime</code> messages prefixed <code>mf-auto-</code> (panel/capture/workflows), <code>mf-crawl-</code> (crawl engine) and <code>mf-auto-rule*</code> (trigger rules), handled in the service worker. The automation modules expose <code>self.__mfAutomation</code>, <code>self.__mfRules</code> and <code>self.__mfCrawl</code> for debugging in DevTools.</p>
+  </section>
+
+  <section class="tabpage" id="tab-details">
+    <h2>What PocketDeck is</h2>
+    <p>PocketDeck is a locally rebranded, de-licensed build of a device-simulator extension, extended with local capture/recording automation. It runs entirely on your machine: no accounts, no telemetry, no cloud streaming, no share uploads.</p>
+    <h2>Architecture</h2>
+    <ul>
+      <li><b>Simulator content scripts</b> — device spoofing, frames and the in-page simulator windows.</li>
+      <li><b>Service worker</b> (<code>js/background.js</code>) — simulator state, capture engine, plus three appended PocketDeck modules: automation (panel protocol), trigger-rules engine, and site-crawl engine.</li>
+      <li><b>Automation panel</b> (<code>js/automation.js</code>) — shadow-DOM panel injected on every page; hidden until toggled.</li>
+      <li><b>Offscreen recorder</b> (<code>offscreen/automation/</code>) — tab capture to MP4/WebM with local GIF conversion.</li>
+      <li><b>Generated assets</b> — local <code>device.png</code> frames for formerly cloud-delivered profiles (see <code>tools/gen_frames.py</code>).</li>
+    </ul>
+    <h2>Permissions, honestly</h2>
+    <table>
+      <tr><th>Permission</th><th>Why</th></tr>
+      <tr><td><code>&lt;all_urls&gt;</code> host access</td><td>Simulate and capture on any page you visit</td></tr>
+      <tr><td><code>tabCapture</code>, <code>offscreen</code></td><td>Screen recording</td></tr>
+      <tr><td><code>downloads</code></td><td>Save captures/clips locally</td></tr>
+      <tr><td><code>alarms</code>, <code>webNavigation</code></td><td>Schedules, navigation triggers</td></tr>
+      <tr><td><code>storage</code>, <code>contextMenus</code>, <code>commands</code></td><td>Settings, menus, shortcuts</td></tr>
+    </table>
+    <h2>Known limitations</h2>
+    <ul>
+      <li>Recording requires the extension to be invoked on the tab (toolbar click or shortcut) — Chrome's <code>activeTab</code> rule.</li>
+      <li>Full-page stitching respects Chrome's visible-tab capture quota, so very tall pages take a few seconds.</li>
+      <li>Generated device frames are faithful approximations (transparent screen, camera furniture, correct viewport geometry), not vendor artwork.</li>
+      <li>MP4 must be chosen before recording for native capture; converting an existing WebM to MP4 falls back to a realtime re-record.</li>
+      <li>English only, by design.</li>
+      <li>Public share links and cloud device streaming were intentionally removed with the vendor cloud.</li>
+    </ul>
+    <h2>License &amp; attribution</h2>
+    <p>PocketDeck's own additions are MIT-licensed (<a href="../../LICENSE">LICENSE</a>). The underlying minified bundles belong to their original author — see <a href="../../NOTICE">NOTICE</a> for the full attribution. Repository: geniuscr8/PocketDeck (v1.1.0).</p>
+  </section>
+</main>
+<script src="docs.js"></script>
+</body>
+</html>
