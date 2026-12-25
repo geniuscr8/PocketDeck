@@ -7,6 +7,11 @@ simulates 100+ devices (phones, tablets, laptops, watches, TVs) in the browser,
 with screenshots, screencast capture, device-frame spoofing, and an Appetize.io
 cloud-device embed integration.
 
+<p align="center">
+<img src="docs/device-frame.png" width="190" alt="PocketDeck device frame">
+<img src="docs/panel.png" width="480" alt="PocketDeck automation panel">
+</p>
+
 **State:** Pre-built, production bundle. The JS is minified/compiled — no build
 step, no dependencies to install. This directory is the loadable extension root.
 

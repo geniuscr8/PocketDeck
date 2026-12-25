@@ -1,0 +1,20 @@
+<!DOCTYPE html><body><canvas id="c" width="160" height="120"></canvas><script src="mf_convert.js"></script><script>
+(async()=>{
+ try{
+  const cv=document.getElementById('c'), ctx=cv.getContext('2d');
+  const stream=cv.captureStream(30);
+  const rec=new MediaRecorder(stream,{mimeType:MediaRecorder.isTypeSupported('video/webm;codecs=vp8')?'video/webm;codecs=vp8':'video/webm'});
+  const chunks=[]; rec.ondataavailable=e=>chunks.push(e.data);
+  const stopped=new Promise(r=>rec.onstop=r);
+  rec.start(200);
+  const t0=performance.now();
+  await new Promise(done=>{function fr(t){ctx.fillStyle='#223';ctx.fillRect(0,0,160,120);ctx.fillStyle='#e33';const x=((t-t0)/5)%140;ctx.fillRect(x,40,20,20);ctx.fillStyle='#fff';ctx.font='14px sans-serif';ctx.fillText('t='+Math.round(t-t0),10,20);if(t-t0<1500)requestAnimationFrame(fr);else done();}requestAnimationFrame(fr);});
+  rec.stop(); await stopped;
+  const webm=new Blob(chunks,{type:'video/webm'});
+  const gif=await window.__mfBlobToGif(webm);
+  const mp4supported=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1','video/mp4'].some(t=>MediaRecorder.isTypeSupported(t));
+  const mp4=await window.__mfBlobToMp4(webm);
+  document.title='RESULT webm='+webm.size+' gif='+gif.size+'/'+gif.type+' mp4supported='+mp4supported+' mp4='+(mp4?mp4.size+'/'+mp4.type:'null');
+ }catch(e){ document.title='ERROR '+e.message; }
+})();
+</script></body>

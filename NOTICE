@@ -1,0 +1,23 @@
+PocketDeck attribution and third-party notice
+==============================================
+
+PocketDeck is a locally modified, rebranded build based on the
+"Phone Simulator - Free Mobile View" Chrome extension (version 4.31.1)
+by François Duprat / WebMobileFirst.
+
+- The original minified bundles (js/background.js base code, js/simulator.js,
+  js/spoofer*.js, js/popup.js, assets, fonts and locale files) are the
+  property of their original author and are included here for local,
+  personal use of the modified build. All rights in those components remain
+  with the original author. No license is granted for them by this
+  repository.
+- PocketDeck's own additions (automation panel and service-worker modules,
+  trigger-rules engine, site-crawl engine, local GIF/MP4 conversion helpers,
+  generated device frame artwork, icons, documentation and tests) are
+  released under the MIT License in the accompanying LICENSE file.
+- Device frame images under assets/devices/*/device.png for profiles that
+  originally shipped without local frames were generated locally for this
+  build; they are functional approximations, not vendor artwork.
+- Third-party components retain their original licenses, including the
+  Bulma CSS framework (MIT) and various bundled open-source libraries whose
+  notices remain in the respective files.
