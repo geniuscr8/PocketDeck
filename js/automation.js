@@ -13,7 +13,7 @@
   root.innerHTML =
     "<style>" +
     ":host{all:initial}" +
-    "#mf-panel{display:none;position:absolute;right:0;bottom:0;width:356px;max-height:82vh;overflow:auto;background:#15181d;color:#e8ecf1;border:1px solid #343b46;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.5);font:12px/1.45 system-ui,sans-serif;padding:12px}" +
+    "#mf-panel{display:none;position:absolute;right:0;bottom:0;width:356px;max-width:92vw;max-height:82vh;overflow:auto;background:#15181d;color:#e8ecf1;border:1px solid #343b46;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.5);font:12px/1.45 system-ui,sans-serif;padding:12px}" +
     "#mf-panel.open{display:block}" +
     "#mf-panel h3{margin:0 0 8px;font-size:13px}" +
     "#mf-panel label{display:block;margin:8px 0 2px;color:#9fb0c3}" +

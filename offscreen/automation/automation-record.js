@@ -1,4 +1,4 @@
-/* Local GIF/MP4 conversion helpers for the MobileFirst simulator (patched build). */
+/* Local GIF/MP4 conversion helpers for the PocketDeck simulator (patched build). */
 (function () {
   "use strict";
 
