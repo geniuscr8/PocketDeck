@@ -45,13 +45,45 @@ def classify(slug, s, u):
         return "phone"
     return "other"
 
+import statistics
+_donor_lists = {}
+for _slug, _u in ui.items():
+    if _u.get("locked"): continue
+    _vp = _u.get("viewport") or {}
+    _paths = ((_vp.get("paths") or {}).get("portrait") or "")
+    if not _paths or not _vp.get("left"): continue
+    _spec = spec.get(_slug) or {}
+    _vw = (_spec.get("viewport") or {}).get("width")
+    if not _vw: continue
+    _brand = _slug.split("-")[0]; _cat = _u.get("ui_category")
+    for _key in ((_brand, _cat), (None, _cat)):
+        _g = _donor_lists.setdefault(_key, {"left": [], "top": [], "w": []})
+        _g["left"].append(_vp["left"]); _g["top"].append(_vp["top"]); _g["w"].append(_vw)
+def _donor_insets(brand, cat, vw):
+    # Donor left/top from unlocked siblings in the same brand+category
+    # (fallback: same category), scaled by viewport width ratio.
+    for _key in ((brand, cat), (None, cat)):
+        _g = _donor_lists.get(_key)
+        if _g and _g["left"]:
+            _scale = max(0.6, min(1.6, vw / statistics.median(_g["w"])))
+            return (max(4, round(statistics.median(_g["left"]) * _scale)),
+                    max(4, round(statistics.median(_g["top"]) * _scale)))
+    return None
+
 def geometry(cls, vw, vh, slug):
+    cat = {"phone": "smartphone", "tablet": "tablet", "laptop": "computer", "display": "computer", "other": "others"}[cls]
+    brand = slug.split("-")[0]
+    # Donor insets are only trusted for phone/tablet siblings, whose catalog
+    # geometry is consistent; computers/TVs keep the heuristic bezels.
+    donor = _donor_insets(brand, cat, vw) if cls in ("phone", "tablet") else None
     if cls == "phone":
-        L = clamp(round(vw * 0.05), 10, 22); T = clamp(round(L * 0.85), 10, 20)
+        if donor: L, T = donor
+        else: L = clamp(round(vw * 0.05), 10, 22); T = clamp(round(L * 0.85), 10, 20)
         r = clamp(round(vw * 0.13), 16, 58) if "duo" not in slug and "fold" not in slug else clamp(round(vw * 0.07), 12, 30)
         return L, T, T, r
     if cls == "tablet":
-        L = clamp(round(vw * 0.065), 18, 56); T = L
+        if donor: L, T = donor
+        else: L = clamp(round(vw * 0.065), 18, 56); T = L
         return L, T, T, clamp(round(vw * 0.025), 10, 22)
     if cls == "laptop":
         L = clamp(round(vw * 0.04), 20, 64); T = clamp(round(vh * 0.045), 12, 40)
@@ -59,7 +91,6 @@ def geometry(cls, vw, vh, slug):
     if cls == "display":
         L = clamp(round(vw * 0.025), 14, 48); T = clamp(round(vh * 0.04), 12, 36)
         return L, T, T, clamp(round(vw * 0.006), 3, 10)
-    # other: rugged terminals / kiosks / panels
     L = clamp(round(vw * 0.055), 12, 28); T = clamp(round(L * 1.1), 14, 30)
     return L, T, T, clamp(round(vw * 0.04), 8, 18)
 
