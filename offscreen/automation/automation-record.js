@@ -137,7 +137,38 @@
   }
 
   window.__mfMakeGifBytes = mfMakeGif;
-  window.__mfBlobToGif = async function (blob) {
+    function mfDrawWatermark(ctx, W, H, wm) {
+    if (!wm || !wm.text) return;
+    var text = String(wm.text);
+    var opacity = Math.max(0.05, Math.min(1, wm.opacity != null ? wm.opacity : 0.35));
+    ctx.save();
+    ctx.fillStyle = "rgba(255,255,255," + opacity + ")";
+    ctx.shadowColor = "rgba(0,0,0," + Math.min(0.6, opacity + 0.15) + ")";
+    ctx.shadowBlur = Math.max(2, Math.round(W * 0.004));
+    ctx.shadowOffsetY = 1;
+    if (wm.position === "center") {
+      ctx.translate(W / 2, H / 2);
+      ctx.rotate(-Math.PI / 6);
+      ctx.font = "700 " + Math.max(20, Math.round(Math.min(W, H) * 0.11)) + "px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, 0, 0);
+    } else {
+      var size = Math.max(12, Math.round(W * 0.032));
+      ctx.font = "600 " + size + "px system-ui, sans-serif";
+      ctx.textBaseline = "alphabetic";
+      var parts = String(wm.position || "bottom-right").split("-");
+      var vert = parts[0], horiz = parts[1] || "right";
+      var margin = Math.round(size * 0.9);
+      var y = vert === "top" ? margin + size : H - margin;
+      ctx.textAlign = horiz === "left" ? "left" : (horiz === "center" ? "center" : "right");
+      var x = horiz === "left" ? margin : (horiz === "center" ? W / 2 : W - margin);
+      ctx.fillText(text, x, y);
+    }
+    ctx.restore();
+  }
+
+window.__mfBlobToGif = async function (blob, opts) {
     var v = await mfLoadVideo(blob);
     var dur = Math.min(v.duration || 0, 180);
     if (!dur || !v.videoWidth) throw new Error("GIF export: unreadable recording");
@@ -155,6 +186,7 @@
       });
       ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
       ctx.drawImage(v, 0, 0, W, H);
+      if (opts && opts.watermark && opts.watermark.enabled) mfDrawWatermark(ctx, W, H, opts.watermark);
       frames.push(ctx.getImageData(0, 0, W, H));
       if (frames.length >= 1800) break;
     }
@@ -364,7 +396,49 @@
     return new Blob([bytes], { type: "video/mp4" });
   }
 
-  window.__mfBlobToMp4 = async function (blob) {
+    window.__mfBurnWatermarkVideo = async function (blob, wm) {
+    if (!wm || !wm.enabled || !wm.text) return blob;
+    var v = await mfLoadVideo(blob);
+    var dur = v.duration || 0;
+    if (!dur || !v.videoWidth || !document.createElement("canvas").captureStream) return blob;
+    var capped = Math.min(dur, 180);
+    var scale = Math.min(1, 1280 / v.videoWidth);
+    var W = Math.max(2, Math.round(v.videoWidth * scale / 2) * 2);
+    var H = Math.max(2, Math.round(v.videoHeight * scale / 2) * 2);
+    var c = document.createElement("canvas");
+    c.width = W; c.height = H;
+    var ctx = c.getContext("2d");
+    var stream = c.captureStream(30);
+    var mime = blob.type.indexOf("mp4") >= 0 && MediaRecorder.isTypeSupported("video/mp4") ? "video/mp4" : "video/webm";
+    var rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8000000 });
+    var chunks = [];
+    rec.ondataavailable = function (e) { if (e.data.size) chunks.push(e.data); };
+    var stopped = new Promise(function (r) { rec.onstop = r; });
+    var raf = 0, done = false;
+    function draw() {
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, W, H);
+      try { ctx.drawImage(v, 0, 0, W, H); } catch (e) {}
+      mfDrawWatermark(ctx, W, H, wm);
+      if (!done) raf = requestAnimationFrame(draw);
+    }
+    rec.start(250);
+    await v.play().catch(function () {});
+    draw();
+    await new Promise(function (res) {
+      var h = function () { v.removeEventListener("ended", h); res(); };
+      v.addEventListener("ended", h);
+      setTimeout(res, capped * 1000 + 5000);
+    });
+    done = true;
+    cancelAnimationFrame(raf);
+    try { rec.stop(); } catch (e) {}
+    await stopped;
+    var total = chunks.reduce(function (a, ch) { return a + ch.size; }, 0);
+    return total > 0 ? new Blob(chunks, { type: mime.split(";")[0] }) : blob;
+  };
+
+window.__mfBlobToMp4 = async function (blob) {
     try {
       var transcoded = await mfWebcodecsTranscode(blob);
       if (transcoded && transcoded.size > 0) return transcoded;
@@ -431,8 +505,11 @@
         if (streamRef) streamRef.getTracks().forEach(function (t) { t.stop(); });
         streamRef = null; rec = null;
         var blob = new Blob(chunks, { type: mimeUsed.split(";")[0] });
+        var wm = null;
+        try { var stored = await chrome.storage.local.get("mfAutomation"); wm = stored.mfAutomation && stored.mfAutomation.watermark; } catch (e) {}
         var outFmt = fmt;
-        if (fmt === "gif") { blob = await window.__mfBlobToGif(blob); outFmt = "gif"; }
+        if (fmt === "gif") { blob = await window.__mfBlobToGif(blob, { watermark: wm }); outFmt = "gif"; }
+        else if (wm && wm.enabled && wm.text) { blob = await window.__mfBurnWatermarkVideo(blob, wm); outFmt = blob.type.indexOf("mp4") >= 0 ? "mp4" : "webm"; }
         else if (fmt === "mp4") { outFmt = mimeUsed.indexOf("mp4") >= 0 ? "mp4" : "webm"; }
         else { outFmt = "webm"; }
         sendResponse({ ok: true, blob_url: URL.createObjectURL(blob), format: outFmt });

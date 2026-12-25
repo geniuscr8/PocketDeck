@@ -17,7 +17,7 @@ are MIT-licensed ([LICENSE](LICENSE)).
 
 ## Install
 
-1. Download `PocketDeck.zip` from the [v1.1.0 release](https://github.com/geniuscr8/PocketDeck/releases/tag/v1.3.1)
+1. Download `PocketDeck.zip` from the [v1.1.0 release](https://github.com/geniuscr8/PocketDeck/releases/tag/v1.4.0)
    (or clone this repo) and unzip it.
 2. Open `chrome://extensions`, enable **Developer mode**.
 3. **Load unpacked** → select the `PocketDeck` folder.

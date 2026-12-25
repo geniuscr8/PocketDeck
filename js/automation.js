@@ -31,6 +31,9 @@
     '<label>Device</label><select id="mf-dev"></select>' +
     '<div class="row"><label class="chk"><input type="checkbox" id="mf-fullpage"> Full page</label>' +
     '<select id="mf-fmt" style="width:96px"><option value="png">PNG</option><option value="jpeg">JPEG</option></select></div>' +
+    '<label>Watermark</label>' +
+    '<div class="row"><label class="chk"><input type="checkbox" id="mf-wm-enabled"> Enable</label><input id="mf-wm-text" value="PocketDeck" style="flex:1" placeholder="Watermark text"></div>' +
+    '<div class="row"><select id="mf-wm-pos" style="width:158px"><option value="center">Center (diagonal)</option><option value="top-left">Top-left</option><option value="top-center">Top-center</option><option value="top-right">Top-right</option><option value="bottom-left">Bottom-left</option><option value="bottom-center">Bottom-center</option><option value="bottom-right" selected>Bottom-right</option></select><input id="mf-wm-opacity" type="range" min="0.1" max="0.9" step="0.05" value="0.35" title="Opacity" style="flex:1"></div>' +
     '<div class="row">' +
     '<button id="mf-btn-capture">Capture</button>' +
     '<button id="mf-btn-all" class="secondary">Capture all devices</button>' +
@@ -448,5 +451,29 @@
         .then(function () { log("crawl recording dispatched (" + mode + ")"); });
     }
   });
+  (function initWatermark() {
+    function current() {
+      return {
+        enabled: $("mf-wm-enabled").checked,
+        text: $("mf-wm-text").value,
+        position: $("mf-wm-pos").value,
+        opacity: parseFloat($("mf-wm-opacity").value) || 0.35
+      };
+    }
+    function save() {
+      chrome.runtime.sendMessage({ action: "mf-auto-watermark-set", watermark: current() }).catch(function () {});
+    }
+    chrome.storage.local.get("mfAutomation").then(function (r) {
+      var wm = (r.mfAutomation && r.mfAutomation.watermark) || {};
+      if (wm.enabled != null) $("mf-wm-enabled").checked = !!wm.enabled;
+      if (wm.text) $("mf-wm-text").value = wm.text;
+      if (wm.position) $("mf-wm-pos").value = wm.position;
+      if (wm.opacity != null) $("mf-wm-opacity").value = wm.opacity;
+    }).catch(function () {});
+    ["mf-wm-enabled", "mf-wm-text", "mf-wm-pos", "mf-wm-opacity"].forEach(function (id) {
+      $(id).addEventListener("change", save);
+      $(id).addEventListener("input", save);
+    });
+  })();
   log("automation ready");
 })();

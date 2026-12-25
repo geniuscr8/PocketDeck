@@ -44,6 +44,48 @@ var n=r("1fb5"),a=r("9152"),i=r("e3db");function o(){try{var e=new Uint8Array(1)
   async function download(url, filename) {
     await chrome.downloads.download({ url, filename, saveAs: false });
   }
+    function mfDrawWatermark(ctx, W, H, wm) {
+    if (!wm || !wm.text) return;
+    var text = String(wm.text);
+    var opacity = Math.max(0.05, Math.min(1, wm.opacity != null ? wm.opacity : 0.35));
+    ctx.save();
+    ctx.fillStyle = "rgba(255,255,255," + opacity + ")";
+    ctx.shadowColor = "rgba(0,0,0," + Math.min(0.6, opacity + 0.15) + ")";
+    ctx.shadowBlur = Math.max(2, Math.round(W * 0.004));
+    ctx.shadowOffsetY = 1;
+    if (wm.position === "center") {
+      ctx.translate(W / 2, H / 2);
+      ctx.rotate(-Math.PI / 6);
+      ctx.font = "700 " + Math.max(20, Math.round(Math.min(W, H) * 0.11)) + "px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, 0, 0);
+    } else {
+      var size = Math.max(12, Math.round(W * 0.032));
+      ctx.font = "600 " + size + "px system-ui, sans-serif";
+      ctx.textBaseline = "alphabetic";
+      var parts = String(wm.position || "bottom-right").split("-");
+      var vert = parts[0], horiz = parts[1] || "right";
+      var margin = Math.round(size * 0.9);
+      var y = vert === "top" ? margin + size : H - margin;
+      ctx.textAlign = horiz === "left" ? "left" : (horiz === "center" ? "center" : "right");
+      var x = horiz === "left" ? margin : (horiz === "center" ? W / 2 : W - margin);
+      ctx.fillText(text, x, y);
+    }
+    ctx.restore();
+  }
+  async function applyWatermarkImage(blob, wm) {
+    if (!wm || !wm.enabled || !wm.text) return blob;
+    try {
+      const bmp = await createImageBitmap(blob);
+      const cv = new OffscreenCanvas(bmp.width, bmp.height);
+      const ctx = cv.getContext("2d");
+      ctx.drawImage(bmp, 0, 0);
+      bmp.close();
+      mfDrawWatermark(ctx, cv.width, cv.height, wm);
+      return await cv.convertToBlob({ type: blob.type === "image/jpeg" ? "image/jpeg" : "image/png", quality: 0.92 });
+    } catch (e) { return blob; }
+  }
   async function blobToDataUrl(blob) {
     return new Promise((resolve, reject) => {
       const r = new FileReader();
@@ -122,16 +164,18 @@ var n=r("1fb5"),a=r("9152"),i=r("e3db");function o(){try{var e=new Uint8Array(1)
     opts = opts || {};
     const format = opts.format === "jpeg" ? "jpeg" : "png";
     const device = opts.device || null;
+    const wm = (await getSettings()).watermark;
     const base = opts.fileBase ? String(opts.fileBase).replace(/[^a-zA-Z0-9._-]/g, "-") : "mf-" + (device ? device.slug + "-" : "") + ts();
     if (opts.fullPage) {
       const url = await withDeviceWindow(tabId, device, async () => {
         const blob = await stitchFullPage(tabId, format);
-        return await blobToDataUrl(blob);
+        return await blobToDataUrl(await applyWatermarkImage(blob, wm));
       });
       await download(url, base + "-fullpage." + format);
       return { filename: base + "-fullpage." + format, dataUrl: url };
     } else {
-      const dataUrl = await withDeviceWindow(tabId, device, () => captureVisible(tabId, format));
+      let dataUrl = await withDeviceWindow(tabId, device, () => captureVisible(tabId, format));
+      if (wm && wm.enabled && wm.text) { const bmpBlob = await (await fetch(dataUrl)).blob(); dataUrl = await blobToDataUrl(await applyWatermarkImage(bmpBlob, wm)); }
       await download(dataUrl, base + "." + format);
       return { filename: base + "." + format, dataUrl };
     }
@@ -251,6 +295,10 @@ var n=r("1fb5"),a=r("9152"),i=r("e3db");function o(){try{var e=new Uint8Array(1)
     const senderTabId = sender.tab ? sender.tab.id : null;
     (async () => {
       switch (msg.action) {
+        case "mf-auto-watermark-set": {
+          await setSettings({ watermark: msg.watermark || null });
+          sendResponse({ ok: true }); break;
+        }
         case "mf-auto-open-docs": {
           await chrome.tabs.create({ url: chrome.runtime.getURL("pages/help/docs.html") });
           sendResponse({ ok: true }); break;
