@@ -1,0 +1,143 @@
+{
+  "manifest_version": 3,
+  "name": "PocketDeck",
+  "description": "PocketDeck - Phone Simulator, Screen Recorder and Automation for Chrome: test on 100+ devices, full-page screenshots, recording and site crawls.",
+  "default_locale": "en",
+  "author": "PocketDeck",
+  "permissions": [
+    "webRequest",
+    "scripting",
+    "tabs",
+    "activeTab",
+    "declarativeNetRequest",
+    "webNavigation",
+    "storage",
+    "contextMenus",
+    "tabCapture",
+    "offscreen",
+    "commands",
+    "downloads",
+    "alarms"
+  ],
+  "host_permissions": [
+    "<all_urls>",
+    "*://*/*"
+  ],
+  "icons": {
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "background": {
+    "service_worker": "js/background.js"
+  },
+  "action": {
+    "default_title": "__MSG_context_menu_activate__",
+    "default_icon": {
+      "32": "icons/32.png",
+      "48": "icons/48.png"
+    }
+  },
+  "commands": {
+    "take-screenshot-1": {
+      "description": "__MSG_screenshot_menu_1__"
+    },
+    "take-screenshot-2": {
+      "description": "__MSG_screenshot_menu_2__"
+    },
+    "take-screenshot-3": {
+      "description": "__MSG_screenshot_menu_3__"
+    },
+    "take-screenshot-4": {
+      "description": "__MSG_screenshot_menu_4__"
+    },
+    "start-stop-video-capture": {
+      "description": "__MSG_menu_screencast__"
+    },
+    "toggle-automation-panel": {
+      "description": "Toggle automation panel",
+      "suggested_key": {
+        "default": "Ctrl+Shift+K",
+        "mac": "Command+Shift+K"
+      }
+    },
+    "automation-quick-screenshot": {
+      "description": "Automation: quick screenshot",
+      "suggested_key": {
+        "default": "Ctrl+Shift+S",
+        "mac": "Command+Shift+S"
+      }
+    },
+    "automation-trigger-1": {
+      "description": "Automation: run trigger rule 1",
+      "suggested_key": {
+        "default": "Ctrl+Shift+1",
+        "mac": "Command+Shift+1"
+      }
+    },
+    "automation-trigger-2": {
+      "description": "Automation: run trigger rule 2",
+      "suggested_key": {
+        "default": "Ctrl+Shift+2",
+        "mac": "Command+Shift+2"
+      }
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "js/frame-element-spoofer.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "js/spoofer-main.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "js/automation.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "spoofer.js",
+        "assets/**/*",
+        "fonts/icomoon.ttf",
+        "css/**/*",
+        "icons/**/*",
+        "workers/*.js",
+        "pages/permission/micro.html",
+        "pages/permission/camera.html",
+        "pages/permission/requestMicroPermission.ts",
+        "pages/permission/requestCameraPermission.ts"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'; connect-src 'self' blob: data: https://bixsctseziswsruplxzm.supabase.co wss://bixsctseziswsruplxzm.supabase.co; img-src 'self' blob: data:; media-src 'self' blob: data:"
+  },
+  "version": "1.0.0"
+}
