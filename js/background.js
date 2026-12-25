@@ -299,6 +299,10 @@ var n=r("1fb5"),a=r("9152"),i=r("e3db");function o(){try{var e=new Uint8Array(1)
           await setSettings({ watermark: msg.watermark || null });
           sendResponse({ ok: true }); break;
         }
+        case "mf-auto-open-splash": {
+          await chrome.tabs.create({ url: chrome.runtime.getURL("pages/help/splash.html") });
+          sendResponse({ ok: true }); break;
+        }
         case "mf-auto-open-docs": {
           await chrome.tabs.create({ url: chrome.runtime.getURL("pages/help/docs.html") });
           sendResponse({ ok: true }); break;
@@ -770,3 +774,13 @@ async function fullpageBatch(opts, logTabId) {
   });
 })();
 
+/* PocketDeck splash launcher (appended). */
+(() => {
+  try {
+    chrome.runtime.onInstalled.addListener(details => {
+      if (details.reason === "install") {
+        chrome.tabs.create({ url: chrome.runtime.getURL("pages/help/splash.html") }).catch(() => {});
+      }
+    });
+  } catch (e) {}
+})();

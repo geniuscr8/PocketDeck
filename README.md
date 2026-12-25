@@ -4,6 +4,7 @@
 <img src="docs/device-frame.png" width="170" alt="PocketDeck device frame">
 <img src="docs/panel.png" width="460" alt="PocketDeck automation panel">
 <img src="docs/popup.png" width="200" alt="PocketDeck popup">
+<img src="docs/splash-1.png" width="170" alt="PocketDeck onboarding splash">
 </p>
 
 **PocketDeck** is a phone/device simulator for Chrome with local screenshots,
@@ -17,7 +18,7 @@ are MIT-licensed ([LICENSE](LICENSE)).
 
 ## Install
 
-1. Download `PocketDeck.zip` from the [v1.1.0 release](https://github.com/geniuscr8/PocketDeck/releases/tag/v1.5.0)
+1. Download `PocketDeck.zip` from the [v1.1.0 release](https://github.com/geniuscr8/PocketDeck/releases/tag/v1.6.0)
    (or clone this repo) and unzip it.
 2. Open `chrome://extensions`, enable **Developer mode**.
 3. **Load unpacked** → select the `PocketDeck` folder.
@@ -30,6 +31,8 @@ google-chrome --disable-extensions-except="$PWD" --load-extension="$PWD"
 
 ## How to use
 
+On first install a short onboarding tour opens automatically (reopen it anytime
+from the popup footer or the docs page; tour video: `docs/splash-tour.webm`).
 Open any http/https page and click the PocketDeck toolbar icon to activate
 the simulator on that tab. Pick from 100+ device profiles (phones, tablets,
 foldables, laptops, watches, TVs, kiosks), rotate, resize and interact inside
