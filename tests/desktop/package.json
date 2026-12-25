@@ -1,0 +1,9 @@
+{
+  "name": "pocketdeck-desktop-verify",
+  "private": true,
+  "type": "module",
+  "description": "Headed-Chrome verification harness for PocketDeck (used by the desktop-verify GitHub workflow).",
+  "dependencies": {
+    "puppeteer-core": "^23.0.0"
+  }
+}

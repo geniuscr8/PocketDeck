@@ -1,0 +1,144 @@
+/* PocketDeck headed desktop verification (GitHub Actions + Xvfb, or local headed Chrome).
+   Drives the real invocation paths that headless testing cannot grant:
+   Ctrl+Shift+K shortcut -> activeTab -> panel recording + crawl recording. */
+import puppeteer from 'puppeteer-core';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const DL = process.env.PD_DOWNLOADS || '/tmp/pocketdeck-verify/downloads';
+const PROFILE = process.env.PD_PROFILE || '/tmp/pocketdeck-verify/profile';
+const SITE = process.env.PD_SITE || 'http://127.0.0.1:8931/site/index.html';
+const CHROME = process.env.CHROME_BIN || '/usr/bin/google-chrome';
+const HEADED = process.env.PD_HEADED !== '0';
+fs.mkdirSync(DL, { recursive: true });
+
+const results = [];
+function report(name, ok, detail) {
+  results.push({ name, ok, detail });
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ' — ' + detail : ''}`);
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function waitForFile(pattern, timeoutMs, minCount = 1) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeoutMs) {
+    const hits = fs.existsSync(DL) ? fs.readdirSync(DL).filter(f => pattern.test(f)) : [];
+    if (hits.length >= minCount) return hits;
+    await sleep(700);
+  }
+  return [];
+}
+function shadowEval(fn) {
+  return page.evaluate(fn);
+}
+
+const browser = await puppeteer.launch({
+  executablePath: CHROME,
+  headless: HEADED ? false : 'new',
+  defaultViewport: { width: 1280, height: 900 },
+  args: [
+    `--load-extension=${ROOT}`,
+    `--user-data-dir=${PROFILE}`,
+    '--no-sandbox',
+    '--disable-dev-shm-usage',
+    '--window-size=1280,900'
+  ]
+});
+let page;
+try {
+  // allow automatic downloads into DL (newer Chrome: Browser domain, older: Page domain)
+  try {
+    const bCdp = await browser.target().createCDPSession();
+    await bCdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: DL, eventsEnabled: true });
+  } catch (e) {
+    const pCdp = await browser.newPage().then(p => p).catch(() => null);
+    if (pCdp) { await pCdp.close().catch(() => {}); }
+  }
+  page = await browser.newPage();
+  try {
+    const cdp = await page.createCDPSession();
+    await cdp.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: DL });
+  } catch (e) { /* Browser-level above is the modern path; ignore */ }
+
+  await page.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await page.waitForSelector('#mf-automation-host', { timeout: 15000 });
+  report('automation content script injected', true);
+
+  // Show the browser window to the test by focusing the page.
+  await page.bringToFront();
+  await page.keyboard.down('Control');
+  await page.keyboard.down('Shift');
+  await page.keyboard.press('KeyK');
+  await page.keyboard.up('Shift');
+  await page.keyboard.up('Control');
+  let panelOpen = false;
+  try {
+    await page.waitForFunction(() => {
+      const h = document.getElementById('mf-automation-host');
+      return !!(h && h.shadowRoot && h.shadowRoot.getElementById('mf-panel') && h.shadowRoot.getElementById('mf-panel').classList.contains('open'));
+    }, { timeout: 6000 });
+    panelOpen = true;
+  } catch (e) { /* fall through to SW toggle */ }
+  if (!panelOpen) {
+    // Fallback: toggle via the extension service worker (grants no activeTab).
+    const swTarget = browser.targets().find(t => t.type() === 'service_worker' && t.url().includes('/js/background.js'));
+    if (swTarget) {
+      const worker = await swTarget.worker();
+      await worker.evaluate(async () => {
+        const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+        if (tabs[0]) await chrome.tabs.sendMessage(tabs[0].id, { action: 'mf-auto-toggle-panel' }).catch(() => {});
+      });
+      await sleep(1200);
+      panelOpen = await page.evaluate(() => {
+        const h = document.getElementById('mf-automation-host');
+        return !!(h && h.shadowRoot && h.shadowRoot.getElementById('mf-panel').classList.contains('open'));
+      });
+      console.log('INFO  panel opened via SW fallback (activeTab grant may be missing for recording)');
+    }
+  }
+  report('automation panel opens (Ctrl+Shift+K or SW fallback)', panelOpen);
+
+  // Full-page batch crawl (no recording grant needed)
+  await shadowEval(() => {
+    const r = document.getElementById('mf-automation-host').shadowRoot;
+    r.getElementById('mf-crawl-mode').value = 'fullpage';
+    r.getElementById('mf-crawl-max').value = '2';
+    r.getElementById('mf-btn-crawl').click();
+  });
+  const shots = await waitForFile(/^mf-page-.*\.png$/, 90000, 2);
+  report('full-page batch crawl downloads page captures', shots.length >= 2, shots.join(', '));
+  const reports = await waitForFile(/^mf-crawl-report-.*\.html$/, 30000, 1);
+  report('crawl HTML report downloaded', reports.length >= 1, reports.join(', '));
+
+  // Panel recording (needs the shortcut grant; SW fallback alone will fail here)
+  await shadowEval(() => {
+    const r = document.getElementById('mf-automation-host').shadowRoot;
+    r.getElementById('mf-rec-sec').value = '2';
+    r.getElementById('mf-rec-fmt').value = 'webm';
+    r.getElementById('mf-btn-record').click();
+  });
+  const rec1 = await waitForFile(/^mf-recording-.*\.webm$/, 45000, 1);
+  report('panel recording downloads a clip', rec1.length >= 1 && fs.statSync(path.join(DL, rec1[0])).size > 1000, rec1.join(', '));
+
+  // Continuous crawl recording: auto-visits links while recording
+  const before = fs.readdirSync(DL).filter(f => /^mf-recording-.*\.webm$/.test(f)).length;
+  await shadowEval(() => {
+    const r = document.getElementById('mf-automation-host').shadowRoot;
+    r.getElementById('mf-crawl-mode').value = 'continuous';
+    r.getElementById('mf-crawl-max').value = '2';
+    r.getElementById('mf-crawl-recfmt').value = 'webm';
+    r.getElementById('mf-crawl-scroll').checked = false;
+    r.getElementById('mf-btn-crawl').click();
+  });
+  const recAfter = await waitForFile(/^mf-recording-.*\.webm$/, 120000, before + 1);
+  report('crawl recording (auto-visit) downloads a clip', recAfter.length > before, recAfter.join(', '));
+} catch (e) {
+  report('harness error', false, e.message);
+  console.error(e);
+} finally {
+  await browser.close().catch(() => {});
+}
+const failed = results.filter(r => !r.ok);
+console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
+process.exit(failed.length ? 1 : 0);

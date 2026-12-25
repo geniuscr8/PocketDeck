@@ -1,0 +1,44 @@
+name: Desktop verification (headed)
+
+# Headed Chrome under Xvfb: exercises the real invocation paths (shortcut
+# grant, panel recording, crawl recording) that headless testing cannot.
+on:
+  workflow_dispatch:
+
+jobs:
+  headed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Xvfb and puppeteer-core
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb
+          npm install --prefix tests/desktop puppeteer-core@23
+          which google-chrome chromium chromium-browser 2>/dev/null || true
+
+      - name: Start local test site
+        run: |
+          cd tests && nohup python3 test-server.py > /tmp/site.log 2>&1 &
+          sleep 1
+          curl -sf http://127.0.0.1:8931/site/index.html > /dev/null && echo "test site up"
+
+      - name: Run headed verification
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+        run: xvfb-run -a node tests/desktop/verify.mjs
+
+      - name: Upload downloads and logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pocketdeck-verify-artifacts
+          path: |
+            /tmp/pocketdeck-verify/**
+            /tmp/site.log
+          if-no-files-found: ignore

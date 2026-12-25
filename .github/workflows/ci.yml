@@ -13,7 +13,7 @@ jobs:
       - name: Syntax-check extension scripts
         run: |
           set -e
-          for f in js/*.js offscreen/automation/automation-record.js pages/help/docs.js tools/mf_convert.js tests/cdp-triggers-test.js tests/cdp-crawl-fullpage-test.js tests/cdp-panel-screenshot.js; do
+          for f in js/*.js offscreen/automation/automation-record.js pages/help/docs.js tools/mf_convert.js tests/cdp-triggers-test.js tests/cdp-crawl-fullpage-test.js tests/cdp-panel-screenshot.js tests/desktop/verify.mjs; do
             echo "checking $f"
             node --check "$f"
           done
