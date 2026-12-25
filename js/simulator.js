@@ -179,7 +179,214 @@ function s(e){var t=Number(e.version.split(".")[0]);if(t>=2)e.mixin({beforeCreat
     return new Blob([mfMakeGif(frames, W, H, fps)], { type: "image/gif" });
   };
 
+    function mfU32(v) { var b = new Uint8Array(4); new DataView(b.buffer).setUint32(0, v >>> 0); return b; }
+  function mfU16(v) { var b = new Uint8Array(2); new DataView(b.buffer).setUint16(0, v & 0xffff); return b; }
+  function mfBox(type, parts) {
+    var size = 8, i;
+    for (i = 0; i < parts.length; i++) size += parts[i].length;
+    var out = new Uint8Array(size), off = 0;
+    new DataView(out.buffer).setUint32(0, size); off = 4;
+    for (i = 0; i < type.length; i++) out[off++] = type.charCodeAt(i);
+    for (i = 0; i < parts.length; i++) { out.set(parts[i], off); off += parts[i].length; }
+    return out;
+  }
+  function mfAnnexBToAvcc(data) {
+    // Detect Annex B start codes; if present, rewrite each NAL with a 4-byte length.
+    var hasStart = data.length >= 4 && data[0] === 0 && data[1] === 0 && ((data[2] === 1) || (data[2] === 0 && data[3] === 1));
+    if (!hasStart) return data;
+    var nals = [], i = 0, start = -1, startLen = 0;
+    function scan(pos) {
+      if (pos + 3 < data.length && data[pos] === 0 && data[pos + 1] === 0 && data[pos + 2] === 1) return { at: pos, len: 3 };
+      if (pos + 4 < data.length && data[pos] === 0 && data[pos + 1] === 0 && data[pos + 2] === 0 && data[pos + 3] === 1) return { at: pos, len: 4 };
+      return null;
+    }
+    while (i < data.length) {
+      var hit = scan(i);
+      if (hit) {
+        if (start >= 0) nals.push(data.subarray(start, hit.at));
+        start = hit.at + hit.len; startLen = hit.len; i = start;
+      } else i++;
+    }
+    if (start >= 0 && start < data.length) nals.push(data.subarray(start));
+    var total = 0;
+    nals.forEach(function (n) { total += 4 + n.length; });
+    var out = new Uint8Array(total), off = 0;
+    nals.forEach(function (n) {
+      new DataView(out.buffer).setUint32(off, n.length); off += 4;
+      out.set(n, off); off += n.length;
+    });
+    return out;
+  }
+  function mfMuxMp4(samples, avcC, width, height) {
+    var timescale = 1000000;
+    var norm = samples.map(function (s) {
+      return { data: mfAnnexBToAvcc(s.data instanceof Uint8Array ? s.data : new Uint8Array(s.data)), ts: Math.round(s.timestamp || 0), dur: Math.round(s.duration || 0), key: !!s.key };
+    });
+    norm.forEach(function (s, i) {
+      if (!(s.dur > 0)) s.dur = i + 1 < norm.length ? Math.max(1, norm[i + 1].ts - s.ts) : 33333;
+    });
+    var totalDur = norm.length ? norm[norm.length - 1].ts + norm[norm.length - 1].dur : 0;
+    var movieTs = 1000, movieDur = Math.round(totalDur / 1000);
+    var now1904 = Math.floor(Date.now() / 1000) + 2082844800;
+    var ftyp = mfBox("ftyp", [
+      Uint8Array.from([0x69, 0x73, 0x6f, 0x6d]), mfU32(512),
+      Uint8Array.from([0x69, 0x73, 0x6f, 0x6d, 0x69, 0x73, 0x6f, 0x32, 0x61, 0x76, 0x63, 0x31, 0x6d, 0x70, 0x34, 0x31])
+    ]);
+    var mdatPayloadSize = norm.reduce(function (a, s) { return a + s.data.length; }, 0);
+    var chunkOffset = 0;
+    var matrix = new Uint8Array(36);
+    new DataView(matrix.buffer).setInt32(0, 0x10000);
+    new DataView(matrix.buffer).setInt32(16, 0x10000);
+    new DataView(matrix.buffer).setInt32(32, 0x40000000);
+    var mvhd = mfBox("mvhd", [
+      Uint8Array.from([0, 0, 0, 0]), mfU32(now1904), mfU32(now1904), mfU32(movieTs), mfU32(movieDur),
+      mfU32(0x10000), mfU16(0x100), mfU16(0), mfU32(0), mfU32(0), matrix, new Uint8Array(24), mfU32(2)
+    ]);
+    var tkhd = mfBox("tkhd", [
+      Uint8Array.from([0, 0, 0, 7]), mfU32(now1904), mfU32(now1904), mfU32(1), mfU32(0), mfU32(movieDur),
+      new Uint8Array(8), mfU16(0), mfU16(0), mfU16(0), mfU16(0), matrix,
+      mfU32(width * 65536), mfU32(height * 65536)
+    ]);
+    var mdhd = mfBox("mdhd", [
+      Uint8Array.from([0, 0, 0, 0]), mfU32(now1904), mfU32(now1904), mfU32(timescale), mfU32(totalDur),
+      mfU16(0x55c4), mfU16(0)
+    ]);
+    var hdlrName = new Uint8Array([0x50, 0x6f, 0x63, 0x6b, 0x65, 0x74, 0x44, 0x65, 0x63, 0x6b, 0x00]);
+    var hdlr = mfBox("hdlr", [
+      mfU32(0), mfU32(0), Uint8Array.from([0x76, 0x69, 0x64, 0x65]), new Uint8Array(12), hdlrName
+    ]);
+    var avc1Body = [
+      new Uint8Array(6), mfU16(1), mfU16(0), mfU16(0), mfU32(0), mfU32(0), mfU32(0),
+      mfU16(width), mfU16(height), mfU32(0x480000), mfU32(0x480000), mfU32(0), mfU16(1), new Uint8Array(32),
+      mfU16(0x18), mfU16(0xffff & -1)
+    ];
+    var avcCBox = mfBox("avcC", [avcC]);
+    var avc1 = mfBox("avc1", avc1Body.concat([avcCBox]));
+    // stts
+    var runs = [];
+    norm.forEach(function (s) {
+      if (runs.length && runs[runs.length - 1].delta === s.dur) runs[runs.length - 1].count++;
+      else runs.push({ count: 1, delta: s.dur });
+    });
+    var sttsParts = [mfU32(0), mfU32(runs.length)];
+    runs.forEach(function (r) { sttsParts.push(mfU32(r.count)); sttsParts.push(mfU32(r.delta)); });
+    var stts = mfBox("stts", sttsParts);
+    var keyIdx = [];
+    norm.forEach(function (s, i) { if (s.key) keyIdx.push(i + 1); });
+    var stss = null;
+    if (keyIdx.length && keyIdx.length !== norm.length) {
+      var sp = [mfU32(0), mfU32(keyIdx.length)];
+      keyIdx.forEach(function (k) { sp.push(mfU32(k)); });
+      stss = mfBox("stss", sp);
+    }
+    var stszParts = [mfU32(0), mfU32(0), mfU32(norm.length)];
+    norm.forEach(function (s) { stszParts.push(mfU32(s.data.length)); });
+    var stsz = mfBox("stsz", stszParts);
+    var stsc = mfBox("stsc", [mfU32(0), mfU32(1), mfU32(1), mfU32(norm.length), mfU32(1)]);
+    var stco = mfBox("stco", [mfU32(0), mfU32(1), mfU32(chunkOffset)]);
+    var stsd = mfBox("stsd", [mfU32(0), mfU32(1), avc1]);
+    var vmhd = mfBox("vmhd", [Uint8Array.from([0, 0, 0, 1]), mfU16(0), mfU16(0), mfU16(0), mfU16(0)]);
+    var dref = mfBox("dref", [mfU32(0), mfU32(1), mfBox("url ", [Uint8Array.from([0, 0, 0, 1])])]);
+    var dinf = mfBox("dinf", [dref]);
+    var stblParts = [stsd, stts];
+    if (stss) stblParts.push(stss);
+    stblParts.push(stsz, stsc, stco);
+    var stbl = mfBox("stbl", stblParts);
+    var minf = mfBox("minf", [vmhd, dinf, stbl]);
+    var mdia = mfBox("mdia", [mdhd, hdlr, minf]);
+    var trak = mfBox("trak", [tkhd, mdia]);
+    var moov = mfBox("moov", [mvhd, trak]);
+    chunkOffset = ftyp.length + moov.length + 8;
+    stco = mfBox("stco", [mfU32(0), mfU32(1), mfU32(chunkOffset)]);
+    stblParts[stblParts.length - 1] = stco;
+    stbl = mfBox("stbl", stblParts);
+    minf = mfBox("minf", [vmhd, dinf, stbl]);
+    mdia = mfBox("mdia", [mdhd, hdlr, minf]);
+    trak = mfBox("trak", [tkhd, mdia]);
+    moov = mfBox("moov", [mvhd, trak]);
+    var mdat = new Uint8Array(8 + mdatPayloadSize);
+    new DataView(mdat.buffer).setUint32(0, mdat.length);
+    mdat.set(Uint8Array.from([0x6d, 0x64, 0x61, 0x74]), 4);
+    var off = 8;
+    norm.forEach(function (s) { mdat.set(s.data, off); off += s.data.length; });
+    var out = new Uint8Array(ftyp.length + moov.length + mdat.length);
+    out.set(ftyp, 0); out.set(moov, ftyp.length); out.set(mdat, ftyp.length + moov.length);
+    return out;
+  }
+  window.__mfMuxMp4 = mfMuxMp4;
+
+  async function mfWebcodecsTranscode(blob) {
+    if (!window.VideoEncoder || !window.VideoFrame) return null;
+    var v = await mfLoadVideo(blob);
+    var dur = v.duration || 0;
+    if (!dur || !v.videoWidth || !v.videoHeight) return null;
+    var fps = dur <= 30 ? 24 : (dur <= 120 ? 12 : 8);
+    var maxDim = 1280;
+    var scale = Math.min(1, maxDim / Math.max(v.videoWidth, v.videoHeight));
+    var W = Math.max(2, Math.round(v.videoWidth * scale / 2) * 2);
+    var H = Math.max(2, Math.round(v.videoHeight * scale / 2) * 2);
+    var config = null;
+    var candidates = ["avc1.42001f", "avc1.4d401f", "avc1.64001f"];
+    for (var ci = 0; ci < candidates.length && !config; ci++) {
+      var c = {
+        codec: candidates[ci], width: W, height: H,
+        bitrate: Math.min(12000000, Math.max(1000000, Math.round(W * H * fps * 0.15))),
+        framerate: fps
+      };
+      try {
+        var sup = await VideoEncoder.isConfigSupported(c);
+        if (sup && sup.supported) config = c;
+      } catch (e) {}
+    }
+    if (!config) return null;
+    var canvas = document.createElement("canvas");
+    canvas.width = W; canvas.height = H;
+    var ctx = canvas.getContext("2d");
+    var samples = [], avcC = null, encErr = null;
+    var encoder = new VideoEncoder({
+      output: function (chunk, metadata) {
+        var data = new Uint8Array(chunk.byteLength);
+        chunk.copyTo(data);
+        if (metadata && metadata.decoderConfig && metadata.decoderConfig.description) {
+          avcC = new Uint8Array(metadata.decoderConfig.description);
+        }
+        samples.push({ data: data, timestamp: chunk.timestamp, duration: chunk.duration || 0, key: chunk.type === "key" });
+      },
+      error: function (e) { encErr = e; }
+    });
+    encoder.configure(config);
+    var totalFrames = Math.min(Math.floor(dur * fps), 3600);
+    for (var i = 0; i < totalFrames; i++) {
+      var t = i / fps;
+      await new Promise(function (res) {
+        var h = function () { v.removeEventListener("seeked", h); res(); };
+        v.addEventListener("seeked", h);
+        v.currentTime = Math.min(t, Math.max(0, dur - 0.01));
+      });
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, W, H);
+      ctx.drawImage(v, 0, 0, W, H);
+      var vf = new VideoFrame(canvas, { timestamp: Math.round(t * 1000000), duration: Math.round(1000000 / fps) });
+      encoder.encode(vf, { keyFrame: i % fps === 0 });
+      vf.close();
+      if (encErr) throw encErr;
+      while (encoder.encodeQueueSize > 5) {
+        await new Promise(function (r) { setTimeout(r, 40); });
+        if (encErr) throw encErr;
+      }
+    }
+    await encoder.flush();
+    encoder.close();
+    if (encErr || !samples.length || !avcC) return null;
+    var bytes = mfMuxMp4(samples, avcC, W, H);
+    return new Blob([bytes], { type: "video/mp4" });
+  }
+
   window.__mfBlobToMp4 = async function (blob) {
+    try {
+      var transcoded = await mfWebcodecsTranscode(blob);
+      if (transcoded && transcoded.size > 0) return transcoded;
+    } catch (e) { /* fall through to realtime capture */ }
     if (!window.MediaRecorder || !document.createElement("video").captureStream) return null;
     var types = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=avc1", "video/mp4"];
     var mime = null;
@@ -201,4 +408,3 @@ function s(e){var t=Number(e.version.split(".")[0]);if(t>=2)e.mixin({beforeCreat
     return total > 0 ? new Blob(chunks, { type: "video/mp4" }) : null;
   };
 })();
-

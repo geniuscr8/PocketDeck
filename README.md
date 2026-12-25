@@ -17,7 +17,7 @@ are MIT-licensed ([LICENSE](LICENSE)).
 
 ## Install
 
-1. Download `PocketDeck.zip` from the [v1.1.0 release](https://github.com/geniuscr8/PocketDeck/releases/tag/v1.2.0)
+1. Download `PocketDeck.zip` from the [v1.1.0 release](https://github.com/geniuscr8/PocketDeck/releases/tag/v1.3.0)
    (or clone this repo) and unzip it.
 2. Open `chrome://extensions`, enable **Developer mode**.
 3. **Load unpacked** → select the `PocketDeck` folder.
@@ -123,8 +123,8 @@ only (`_locales/en`, Chrome falls back to English everywhere else).
 
 **Known limitations.** Generated frames are faithful approximations, not vendor
 artwork. Full-page stitching respects Chrome's capture quota, so very tall
-pages take a few seconds. MP4 must be preset before recording; converting an
-existing WebM to MP4 falls back to a realtime re-record. Public share links
+pages take a few seconds. MP4 can be captured natively (preset before recording) or transcoded from an
+existing WebM locally via WebCodecs (VideoEncoder + bundled MP4 muxer), falling back to a realtime re-record where unsupported. Public share links
 were intentionally removed with the vendor cloud.
 
 ## Development

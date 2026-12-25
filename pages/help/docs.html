@@ -61,7 +61,7 @@
     <h3>Capture a screenshot</h3>
     <p>Use the simulator's screenshot button, the quick-screenshot shortcut, or the automation panel (<i>Capture</i>). Choose PNG/JPEG and tick <b>Full page</b> for a stitched full-page capture. Files download to your browser's download folder as <code>mf-…</code>.</p>
     <h3>Record the screen</h3>
-    <p>In the panel, set seconds + format (MP4, WebM or GIF) and press <i>Start recording</i>. MP4 must be selected <b>before</b> recording for native capture; GIF is converted locally afterwards. Recording needs the extension invoked on the tab (toolbar click or Ctrl+Shift+K) — a standard Chrome restriction.</p>
+    <p>In the panel, set seconds + format (MP4, WebM or GIF) and press <i>Start recording</i>. MP4 can be captured natively (preset before recording) or transcoded from WebM locally via WebCodecs afterwards; GIF is converted locally. Recording needs the extension invoked on the tab (toolbar click or Ctrl+Shift+K) — a standard Chrome restriction.</p>
     <h3>Run a workflow</h3>
     <p>Open the panel, pick a preset or paste steps JSON, and press <i>Run workflow</i>. Example — scroll, wait, capture:</p>
     <pre>[{"action":"scroll","y":600},{"action":"wait","ms":400},
@@ -171,12 +171,12 @@
       <li>Recording requires the extension to be invoked on the tab (toolbar click or shortcut) — Chrome's <code>activeTab</code> rule.</li>
       <li>Full-page stitching respects Chrome's visible-tab capture quota, so very tall pages take a few seconds.</li>
       <li>Generated device frames are faithful approximations (transparent screen, camera furniture, correct viewport geometry), not vendor artwork.</li>
-      <li>MP4 must be chosen before recording for native capture; converting an existing WebM to MP4 falls back to a realtime re-record.</li>
+      <li>MP4 can be captured natively (preset before recording) or transcoded from an existing WebM locally via WebCodecs afterwards, falling back to a realtime re-record where unsupported.</li>
       <li>English only, by design.</li>
       <li>Public share links and cloud device streaming were intentionally removed with the vendor cloud.</li>
     </ul>
     <h2>License &amp; attribution</h2>
-    <p>PocketDeck's own additions are MIT-licensed (<a href="../../LICENSE">LICENSE</a>). The underlying minified bundles belong to their original author — see <a href="../../NOTICE">NOTICE</a> for the full attribution. Repository: geniuscr8/PocketDeck (v1.2.0).</p>
+    <p>PocketDeck's own additions are MIT-licensed (<a href="../../LICENSE">LICENSE</a>). The underlying minified bundles belong to their original author — see <a href="../../NOTICE">NOTICE</a> for the full attribution. Repository: geniuscr8/PocketDeck (v1.3.0).</p>
   </section>
 </main>
 <script src="docs.js"></script>
