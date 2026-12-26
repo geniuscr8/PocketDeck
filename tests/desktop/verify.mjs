@@ -5,6 +5,7 @@ import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import os from 'node:os';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DL = process.env.PD_DOWNLOADS || '/tmp/pocketdeck-verify/downloads';
@@ -23,7 +24,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function waitForFile(pattern, timeoutMs, minCount = 1) {
   const t0 = Date.now();
   while (Date.now() - t0 < timeoutMs) {
-    const hits = fs.existsSync(DL) ? fs.readdirSync(DL).filter(f => pattern.test(f)) : [];
+    const dirs = [DL, path.join(os.homedir(), 'Downloads')];
+    const hits = [...new Set(dirs.flatMap(d => fs.existsSync(d) ? fs.readdirSync(d).filter(f => pattern.test(f)) : []))];
     if (hits.length >= minCount) return hits;
     await sleep(700);
   }
@@ -70,7 +72,9 @@ try {
   // allow automatic downloads into DL (newer Chrome: Browser domain, older: Page domain)
   try {
     const bCdp = await browser.target().createCDPSession();
-    await bCdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: DL, eventsEnabled: true });
+    const ctx = await bCdp.send('Target.getBrowserContextId');
+    await bCdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: DL, browserContextId: ctx.browserContextId, eventsEnabled: true });
+    console.log('download behavior set (browser) ->', DL);
   } catch (e) {
     const pCdp = await browser.newPage().then(p => p).catch(() => null);
     if (pCdp) { await pCdp.close().catch(() => {}); }
@@ -79,7 +83,8 @@ try {
   try {
     const cdp = await page.createCDPSession();
     await cdp.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: DL });
-  } catch (e) { /* Browser-level above is the modern path; ignore */ }
+    console.log('download behavior set (page) ->', DL);
+  } catch (e) { console.log('Page.setDownloadBehavior unavailable:', e.message); }
 
   console.log('targets:', browser.targets().map(t => t.type() + ' ' + t.url().slice(0, 90)).join(' | '));
   await page.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 30000 });
@@ -185,11 +190,13 @@ try {
   const recAfter = await waitForFile(/^mf-recording-.*\.webm$/, 120000, before + 1);
   report('crawl recording (auto-visit) downloads a clip', recAfter.length > before, recAfter.join(', '));
 } catch (e) {
+  try { const lt = await page.evaluate(() => { const h = document.getElementById('mf-automation-host'); return h && h.shadowRoot ? h.shadowRoot.getElementById('mf-log').textContent : '(no panel)'; }); console.log('PANEL LOG:\n' + lt); } catch (_) {}
   report('harness error', false, e.message);
   console.error(e);
 } finally {
   await browser.close().catch(() => {});
 }
+try { const lt = await page.evaluate(() => { const h = document.getElementById('mf-automation-host'); return h && h.shadowRoot ? h.shadowRoot.getElementById('mf-log').textContent : '(no panel)'; }); console.log('PANEL LOG:\n' + lt); } catch (_) {}
 const failed = results.filter(r => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
 process.exit(failed.length ? 1 : 0);
