@@ -197,7 +197,8 @@ var n=r("1fb5"),a=r("9152"),i=r("e3db");function o(){try{var e=new Uint8Array(1)
     await ensureOffscreen();
     recState = { tabId, format, senderTabId, fileBase: opts.fileBase || null };
     await chrome.storage.local.set({ mfRecState: recState });
-    await chrome.runtime.sendMessage({ target: "mf-automation-offscreen", action: "start", stream_id: streamId, format });
+    const startResp = await chrome.runtime.sendMessage({ target: "mf-automation-offscreen", action: "start", stream_id: streamId, format });
+    if (startResp && startResp.ok === false) throw new Error(startResp.error || "recorder start failed");
     logToTab(senderTabId, "recording started (" + format + ")");
     if (opts.seconds) chrome.alarms.create("mf-auto-record-stop", { when: Date.now() + opts.seconds * 1000 });
   }
@@ -219,7 +220,7 @@ var n=r("1fb5"),a=r("9152"),i=r("e3db");function o(){try{var e=new Uint8Array(1)
       await download(await blobToDataUrl(blob), (st.fileBase ? String(st.fileBase).replace(/[^a-zA-Z0-9._-]/g, "-") : "mf-recording-" + ts()) + "." + ext);
       logToTab(st.senderTabId, "recording saved " + ext + " (" + blob.size + " bytes)");
     } else {
-      logToTab(st.senderTabId, "recording stop failed");
+      logToTab(st.senderTabId, "recording stop failed: " + (resp && resp.error ? resp.error : "no blob returned"));
     }
   }
   async function runSteps(tabId, steps, senderTabId) {

@@ -81,11 +81,8 @@ try {
     if (pCdp) { await pCdp.close().catch(() => {}); }
   }
   page = await browser.newPage();
-  try {
-    const cdp = await page.createCDPSession();
-    await cdp.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: DL });
-    console.log('download behavior set (page) ->', DL);
-  } catch (e) { console.log('Page.setDownloadBehavior unavailable:', e.message); }
+  // NOTE: do not use Page.setDownloadBehavior here — it renames API downloads
+  // to download.<ext>. Browser-level behavior + default dir search covers us.
 
   console.log('targets:', browser.targets().map(t => t.type() + ' ' + t.url().slice(0, 90)).join(' | '));
   await page.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 30000 });
