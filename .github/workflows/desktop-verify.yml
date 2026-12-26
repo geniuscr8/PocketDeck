@@ -29,7 +29,6 @@ jobs:
           cd tests && nohup python3 test-server.py > /tmp/site.log 2>&1 &
           for i in $(seq 1 15); do curl -sf http://127.0.0.1:8931/site/index.html > /dev/null && break; sleep 1; done
           curl -sf http://127.0.0.1:8931/site/index.html > /dev/null && echo "test site up"
-          cd ..
           xvfb-run -a node tests/desktop/verify.mjs
 
       - name: Upload downloads and logs on failure
