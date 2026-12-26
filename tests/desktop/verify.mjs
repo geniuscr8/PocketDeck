@@ -34,11 +34,13 @@ function shadowEval(fn) {
 }
 
 const browser = await puppeteer.launch({
+  ignoreDefaultArgs: ['--disable-extensions'],
   executablePath: CHROME,
   headless: HEADED ? false : 'new',
   defaultViewport: { width: 1280, height: 900 },
   args: [
     `--load-extension=${ROOT}`,
+    `--disable-extensions-except=${ROOT}`,
     `--user-data-dir=${PROFILE}`,
     '--no-sandbox',
     '--disable-dev-shm-usage',
@@ -64,6 +66,7 @@ try {
   console.log('targets:', browser.targets().map(t => t.type() + ' ' + t.url().slice(0, 90)).join(' | '));
   await page.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 30000 });
   console.log('navigated to:', page.url(), 'title:', await page.title().catch(() => '?'));
+  console.log('targets after goto:', browser.targets().map(t => t.type() + ' ' + t.url().slice(0, 90)).join(' | '));
   await page.waitForSelector('#mf-automation-host', { timeout: 25000 });
   report('automation content script injected', true);
 
