@@ -189,6 +189,13 @@ try {
   });
   const recAfter = await waitForFile(/^mf-recording-.*\.webm$/, 120000, before + 1);
   report('crawl recording (auto-visit) downloads a clip', recAfter.length > before, recAfter.join(', '));
+  try {
+    const lt = await page.evaluate(() => {
+      const h = document.getElementById('mf-automation-host');
+      return h && h.shadowRoot ? h.shadowRoot.getElementById('mf-log').textContent : '(no panel)';
+    });
+    console.log('PANEL LOG:\n' + lt);
+  } catch (_) {}
 } catch (e) {
   try { const lt = await page.evaluate(() => { const h = document.getElementById('mf-automation-host'); return h && h.shadowRoot ? h.shadowRoot.getElementById('mf-log').textContent : '(no panel)'; }); console.log('PANEL LOG:\n' + lt); } catch (_) {}
   report('harness error', false, e.message);
