@@ -193,12 +193,18 @@ var n=r("1fb5"),a=r("9152"),i=r("e3db");function o(){try{var e=new Uint8Array(1)
   async function startRecording(tabId, opts, senderTabId) {
     opts = opts || {};
     const format = ["mp4", "gif", "webm"].includes(opts.format) ? opts.format : "webm";
-    const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId });
-    await ensureOffscreen();
+    let lastErr = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId });
+      await ensureOffscreen();
+      const startResp = await chrome.runtime.sendMessage({ target: "mf-automation-offscreen", action: "start", stream_id: streamId, format });
+      if (!(startResp && startResp.ok === false)) { lastErr = null; break; }
+      lastErr = new Error(startResp.error || "recorder start failed");
+      await sleep(900);
+    }
+    if (lastErr) throw lastErr;
     recState = { tabId, format, senderTabId, fileBase: opts.fileBase || null };
     await chrome.storage.local.set({ mfRecState: recState });
-    const startResp = await chrome.runtime.sendMessage({ target: "mf-automation-offscreen", action: "start", stream_id: streamId, format });
-    if (startResp && startResp.ok === false) throw new Error(startResp.error || "recorder start failed");
     logToTab(senderTabId, "recording started (" + format + ")");
     if (opts.seconds) chrome.alarms.create("mf-auto-record-stop", { when: Date.now() + opts.seconds * 1000 });
   }

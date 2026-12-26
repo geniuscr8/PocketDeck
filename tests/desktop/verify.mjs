@@ -187,6 +187,9 @@ try {
   const reports = await waitForFile(/^mf-crawl-report-.*\.html$/, 30000, 1);
   report('crawl HTML report downloaded', reports.length >= 1, reports.join(', '));
 
+  try { execFileSync('xdotool', ['search', '--name', 'Index', 'windowactivate', '--sync'], { timeout: 5000 }); console.log('window activated via xdotool'); } catch (e) { console.log('xdotool windowactivate skipped:', e.message); }
+  await page.mouse.click(640, 300).catch(() => {});
+  await sleep(700);
   // Panel recording (needs the shortcut grant; SW fallback alone will fail here)
   await shadowEval(() => {
     const r = document.getElementById('mf-automation-host').shadowRoot;
