@@ -493,7 +493,7 @@ window.__mfBlobToMp4 = async function (blob) {
         rec.ondataavailable = function (e) { if (e.data.size) chunks.push(e.data); };
         rec.start(250);
         sendResponse({ ok: true });
-      })().catch(function (e) { sendResponse({ ok: false, error: String(e && e.message || e) }); });
+      })().catch(function (e) { sendResponse({ ok: false, error: String((e && e.name || "Error") + ": " + (e && e.message || e)) }); });
       return true;
     }
     if (msg.action === "stop") {
@@ -513,7 +513,7 @@ window.__mfBlobToMp4 = async function (blob) {
         else if (fmt === "mp4") { outFmt = mimeUsed.indexOf("mp4") >= 0 ? "mp4" : "webm"; }
         else { outFmt = "webm"; }
         sendResponse({ ok: true, blob_url: URL.createObjectURL(blob), format: outFmt });
-      })().catch(function (e) { sendResponse({ ok: false, error: String(e && e.message || e) }); });
+      })().catch(function (e) { sendResponse({ ok: false, error: String((e && e.name || "Error") + ": " + (e && e.message || e)) }); });
       return true;
     }
   });
