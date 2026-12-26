@@ -8,9 +8,9 @@
   :root { color-scheme: dark; --accent: #7c5cff; }
   * { box-sizing: border-box; }
   body {
-    margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+    margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center;
     background: #050505; color: #f4f6f9; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-    overflow: hidden;
+    overflow-x: hidden; overflow-y: auto;
   }
   body::before {
     content: ""; position: fixed; inset: 0; pointer-events: none;
@@ -21,19 +21,20 @@
   .dot { width: 9px; height: 9px; border-radius: 99px; background: #2a2f38; border: 0; padding: 0; cursor: pointer; transition: width .3s, background .3s; }
   .dot.active { width: 30px; background: var(--accent); }
   .tile {
-    margin-top: 17vh; width: 156px; height: 156px; border-radius: 38px; z-index: 1;
+    margin-top: clamp(48px, 13vh, 17vh); width: 156px; height: 156px; border-radius: 38px; z-index: 1;
     border: 2px solid var(--accent);
     background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 22%, #0b0d12), #0b0d12 70%);
     display: flex; align-items: center; justify-content: center; color: var(--accent);
     box-shadow: 0 24px 60px rgba(0,0,0,.55);
   }
   .tile img { width: 108px; height: 108px; border-radius: 24px; }
-  h1 { margin: 34px 16px 0; font-size: 34px; font-weight: 800; text-align: center; z-index: 1; }
+  h1 { margin: 34px 16px 0; font-size: 34px; font-weight: 800; text-align: center; z-index: 1; padding: 0 8px; }
   .kicker {
     margin-top: 14px; z-index: 1; padding: 8px 18px; border-radius: 99px;
     border: 1.5px solid var(--accent); color: var(--accent);
     background: color-mix(in srgb, var(--accent) 12%, transparent);
     font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
+    max-width: calc(100vw - 48px); text-align: center; line-height: 1.5;
   }
   .desc { margin: 22px 26px 0; max-width: 380px; text-align: center; color: #aeb6c2; font-size: 16px; line-height: 1.5; z-index: 1; }
   .spacer { flex: 1; }
@@ -46,9 +47,22 @@
   }
   #next.full { flex: 1; justify-content: center; }
   @media (max-width:480px) {
-    .tile { width: 132px; height: 132px; margin-top: 13vh; }
+    .tile { width: 132px; height: 132px; margin-top: clamp(28px, 9vh, 13vh); }
+    .tile img { width: 88px; height: 88px; }
     h1 { font-size: 29px; }
-    .desc { font-size: 15px; }
+    .desc { font-size: 15px; margin-left: 20px; margin-right: 20px; }
+    #next { padding: 15px 26px; font-size: 16px; }
+    footer { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+  }
+  @media (max-height:500px) {
+    .dots { margin-top: 14px; }
+    .tile { width: 104px; height: 104px; margin-top: 14px; border-radius: 28px; }
+    .tile img { width: 72px; height: 72px; }
+    .tile svg { width: 56px; height: 56px; }
+    h1 { font-size: 24px; margin-top: 16px; }
+    .kicker { margin-top: 10px; }
+    .desc { margin-top: 12px; font-size: 14px; }
+    footer { padding-top: 10px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
   }
 </style>
 </head>
