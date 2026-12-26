@@ -36,6 +36,7 @@ function shadowEval(fn) {
 const browser = await puppeteer.launch({
   ignoreDefaultArgs: ['--disable-extensions'],
   executablePath: CHROME,
+  dumpio: true,
   headless: HEADED ? false : 'new',
   defaultViewport: { width: 1280, height: 900 },
   args: [
@@ -60,6 +61,12 @@ try {
     console.log('Extensions.loadUnpacked unavailable:', e.message);
   }
   await sleep(1500);
+  for (let i = 0; i < 20; i++) {
+    const sw = browser.targets().find(t => t.type() === 'service_worker' && t.url().includes('/js/background.js'));
+    if (sw) { console.log('SW target appeared after', (i + 1) * 500, 'ms:', sw.url()); break; }
+    if (i === 19) console.log('SW target NEVER appeared within 10s');
+    await sleep(500);
+  }
   // allow automatic downloads into DL (newer Chrome: Browser domain, older: Page domain)
   try {
     const bCdp = await browser.target().createCDPSession();
@@ -78,7 +85,29 @@ try {
   await page.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 30000 });
   console.log('navigated to:', page.url(), 'title:', await page.title().catch(() => '?'));
   console.log('targets after goto:', browser.targets().map(t => t.type() + ' ' + t.url().slice(0, 90)).join(' | '));
-  await page.waitForSelector('#mf-automation-host', { timeout: 25000 });
+  try {
+    await page.waitForSelector('#mf-automation-host', { timeout: 25000 });
+  } catch (waitErr) {
+    console.log('targets at failure:', browser.targets().map(t => t.type() + ' ' + t.url().slice(0, 100)).join(' | '));
+    try {
+      const extPage = await browser.newPage();
+      await extPage.goto('chrome://extensions/', { waitUntil: 'domcontentloaded', timeout: 15000 }).catch(() => {});
+      const extText = await extPage.evaluate(() => {
+        function textOf(root, depth) {
+          if (!root || depth > 6) return '';
+          let out = '';
+          const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+          let n; while ((n = walker.nextNode())) out += n.textContent + ' ';
+          root.querySelectorAll('*').forEach(el => { if (el.shadowRoot) out += textOf(el.shadowRoot, depth + 1); });
+          return out;
+        }
+        return textOf(document, 0).replace(/\s+/g, ' ').slice(0, 2500);
+      }).catch(e2 => 'EXTPAGE_ERR ' + e2.message);
+      console.log('chrome://extensions text:', extText);
+      await extPage.close().catch(() => {});
+    } catch (e2) { console.log('extensions page diag failed:', e2.message); }
+    throw waitErr;
+  }
   report('automation content script injected', true);
 
   // Show the browser window to the test by focusing the page.
