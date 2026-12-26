@@ -833,10 +833,13 @@ async function fullpageBatch(opts, logTabId) {
 /* PocketDeck splash launcher (appended). */
 (() => {
   try {
-    chrome.runtime.onInstalled.addListener(details => {
-      if (details.reason === "install") {
-        chrome.tabs.create({ url: chrome.runtime.getURL("pages/help/splash.html") }).catch(() => {});
-      }
+    chrome.runtime.onInstalled.addListener(async details => {
+      try {
+        const openSplash = () => chrome.tabs.create({ url: chrome.runtime.getURL("pages/help/splash.html") }).catch(() => {});
+        if (details.reason === "install") { await openSplash(); return; }
+        const seen = await chrome.storage.local.get("mfSplashSeen");
+        if (!seen.mfSplashSeen) await openSplash();
+      } catch (e) {}
     });
   } catch (e) {}
 })();
