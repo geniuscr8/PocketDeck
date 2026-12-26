@@ -44,11 +44,22 @@ const browser = await puppeteer.launch({
     `--user-data-dir=${PROFILE}`,
     '--no-sandbox',
     '--disable-dev-shm-usage',
-    '--window-size=1280,900'
+    '--window-size=1280,900',
+    '--enable-unsafe-extension-debugging'
   ]
 });
 let page;
 try {
+  console.log('browser version:', await browser.version().catch(() => '?'));
+  // Branded Chrome (>=137) ignores --load-extension; load unpacked via CDP instead.
+  try {
+    const bcdp = await browser.target().createCDPSession();
+    const loaded = await bcdp.send('Extensions.loadUnpacked', { path: ROOT });
+    console.log('Extensions.loadUnpacked ->', loaded.id || JSON.stringify(loaded));
+  } catch (e) {
+    console.log('Extensions.loadUnpacked unavailable:', e.message);
+  }
+  await sleep(1500);
   // allow automatic downloads into DL (newer Chrome: Browser domain, older: Page domain)
   try {
     const bCdp = await browser.target().createCDPSession();
