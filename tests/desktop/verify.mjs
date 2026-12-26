@@ -40,8 +40,6 @@ const browser = await puppeteer.launch({
   headless: HEADED ? false : 'new',
   defaultViewport: { width: 1280, height: 900 },
   args: [
-    `--load-extension=${ROOT}`,
-    `--disable-extensions-except=${ROOT}`,
     `--user-data-dir=${PROFILE}`,
     '--no-sandbox',
     '--disable-dev-shm-usage',
