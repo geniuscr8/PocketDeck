@@ -22,6 +22,8 @@ toolbar clicks, keyboard shortcuts). Run through once per release.
 
 ## Recording (the big one)
 
+> Headed-CI note: the GitHub `desktop-verify` workflow now passes 6/6 checks, including recording via the frame-grab fallback (used automatically when tab capture is unavailable with `AbortError`). The native tabCapture path still wants one real-desktop confirmation.
+
 - [ ] Panel record 5 s MP4 → file downloads and plays.
 - [ ] Panel record GIF → animated GIF downloads.
 - [ ] Site crawl → *Record all pages*: tab auto-visits links, one file downloads.
