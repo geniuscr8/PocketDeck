@@ -46,7 +46,9 @@ const browser = await puppeteer.launch({
     '--no-sandbox',
     '--disable-dev-shm-usage',
     '--window-size=1280,900',
-    '--enable-unsafe-extension-debugging'
+    '--enable-unsafe-extension-debugging',
+    '--enable-logging=stderr',
+    '--v=0'
   ]
 });
 let page;
@@ -92,16 +94,22 @@ try {
     try {
       const extPage = await browser.newPage();
       await extPage.goto('chrome://extensions/', { waitUntil: 'domcontentloaded', timeout: 15000 }).catch(() => {});
-      const extText = await extPage.evaluate(() => {
-        function textOf(root, depth) {
-          if (!root || depth > 6) return '';
-          let out = '';
-          const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-          let n; while ((n = walker.nextNode())) out += n.textContent + ' ';
-          root.querySelectorAll('*').forEach(el => { if (el.shadowRoot) out += textOf(el.shadowRoot, depth + 1); });
-          return out;
+      const extText = await extPage.evaluate(async () => {
+        function collect(root, depth, acc) {
+          if (!root || depth > 8) return acc;
+          root.querySelectorAll('extensions-item').forEach(el => {
+            const sr = el.shadowRoot;
+            const name = sr && sr.querySelector('#name') ? sr.querySelector('#name').textContent.trim() : '';
+            const errBtn = sr && sr.querySelector('#errors-button');
+            acc.push({ id: el.getAttribute('id'), name, hasErrors: !!errBtn, errText: errBtn ? errBtn.textContent.trim() : '' });
+          });
+          root.querySelectorAll('*').forEach(el => { if (el.shadowRoot) collect(el.shadowRoot, depth + 1, acc); });
+          return acc;
         }
-        return textOf(document, 0).replace(/\s+/g, ' ').slice(0, 2500);
+        const items = collect(document, 0, []);
+        const mine = items.find(i => (i.name || '').includes('PocketDeck'));
+        let detail = 'ITEMS ' + JSON.stringify(items).slice(0, 1200);
+        return detail;
       }).catch(e2 => 'EXTPAGE_ERR ' + e2.message);
       console.log('chrome://extensions text:', extText);
       await extPage.close().catch(() => {});
