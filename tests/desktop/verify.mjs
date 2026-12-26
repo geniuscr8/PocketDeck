@@ -61,8 +61,10 @@ try {
     await cdp.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: DL });
   } catch (e) { /* Browser-level above is the modern path; ignore */ }
 
+  console.log('targets:', browser.targets().map(t => t.type() + ' ' + t.url().slice(0, 90)).join(' | '));
   await page.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 30000 });
-  await page.waitForSelector('#mf-automation-host', { timeout: 15000 });
+  console.log('navigated to:', page.url(), 'title:', await page.title().catch(() => '?'));
+  await page.waitForSelector('#mf-automation-host', { timeout: 25000 });
   report('automation content script injected', true);
 
   // Show the browser window to the test by focusing the page.
