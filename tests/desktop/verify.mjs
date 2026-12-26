@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
+import { execFileSync } from 'node:child_process';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DL = process.env.PD_DOWNLOADS || '/tmp/pocketdeck-verify/downloads';
@@ -123,11 +124,23 @@ try {
 
   // Show the browser window to the test by focusing the page.
   await page.bringToFront();
-  await page.keyboard.down('Control');
-  await page.keyboard.down('Shift');
-  await page.keyboard.press('KeyK');
-  await page.keyboard.up('Shift');
-  await page.keyboard.up('Control');
+  await page.mouse.click(100, 100).catch(() => {});
+  await sleep(300);
+  let usedXdotool = false;
+  try {
+    execFileSync('xdotool', ['key', 'ctrl+shift+k'], { timeout: 5000 });
+    usedXdotool = true;
+    console.log('sent Ctrl+Shift+K via xdotool (real X11 key event)');
+  } catch (e) {
+    console.log('xdotool unavailable, using CDP keyboard:', e.message);
+  }
+  if (!usedXdotool) {
+    await page.keyboard.down('Control');
+    await page.keyboard.down('Shift');
+    await page.keyboard.press('KeyK');
+    await page.keyboard.up('Shift');
+    await page.keyboard.up('Control');
+  }
   let panelOpen = false;
   try {
     await page.waitForFunction(() => {
@@ -155,6 +168,12 @@ try {
   }
   report('automation panel opens (Ctrl+Shift+K or SW fallback)', panelOpen);
 
+  async function swEval(expr) {
+    const t = browser.targets().find(t => t.type() === 'service_worker' && t.url().includes('/js/background.js'));
+    if (!t) return 'no-sw-target';
+    const w = await t.worker();
+    return w.evaluate(expr);
+  }
   // Full-page batch crawl (no recording grant needed)
   await shadowEval(() => {
     const r = document.getElementById('mf-automation-host').shadowRoot;
@@ -163,6 +182,10 @@ try {
     r.getElementById('mf-btn-crawl').click();
   });
   const shots = await waitForFile(/^mf-page-.*\.png$/, 90000, 2);
+  try {
+    const swItems = await swEval("(async()=>{const items=await chrome.downloads.search({});return items.map(d=>d.filename+'|'+d.state+'|'+(d.error||'')+'|'+d.bytesReceived).join('; ');})()");
+    console.log('DOWNLOADS SEARCH after batch:', swItems);
+  } catch (e) { console.log('downloads search failed:', e.message); }
   report('full-page batch crawl downloads page captures', shots.length >= 2, shots.join(', '));
   const reports = await waitForFile(/^mf-crawl-report-.*\.html$/, 30000, 1);
   report('crawl HTML report downloaded', reports.length >= 1, reports.join(', '));
