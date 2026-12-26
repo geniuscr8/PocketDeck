@@ -137,6 +137,7 @@
   }
 
   window.__mfMakeGifBytes = mfMakeGif;
+  window.__mfDrawWatermark = mfDrawWatermark;
     function mfDrawWatermark(ctx, W, H, wm) {
     if (!wm || !wm.text) return;
     var text = String(wm.text);
@@ -517,4 +518,64 @@ window.__mfBlobToMp4 = async function (blob) {
       return true;
     }
   });
+})();
+
+/* Frame-grab recorder (offscreen DOM canvas, fallback when tab capture unavailable). */
+(function () {
+  "use strict";
+  var fg = null;
+  chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
+    if (!msg || msg.target !== "mf-automation-offscreen") return;
+    if (msg.action === "framegrab-start") {
+      (async function () {
+        try {
+          if (fg && fg.rec && fg.rec.state !== "inactive") { try { fg.rec.stop(); } catch (e) {} }
+          var mime = msg.format === "mp4" && MediaRecorder.isTypeSupported("video/mp4") ? "video/mp4" : "video/webm";
+          var c = document.createElement("canvas");
+          fg = { canvas: c, ctx: c.getContext("2d"), chunks: [], wm: msg.watermark || null, mime: mime, rec: null };
+          if (msg.dataUrl) await fgDraw(msg.dataUrl);
+          var stream = c.captureStream(30);
+          var rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8000000 });
+          fg.rec = rec;
+          rec.ondataavailable = function (e) { if (e.data.size) fg.chunks.push(e.data); };
+          rec.start(250);
+          sendResponse({ ok: true, format: mime.indexOf("mp4") >= 0 ? "mp4" : "webm" });
+        } catch (e) { sendResponse({ ok: false, error: String((e && e.name || "Error") + ": " + (e && e.message || e)) }); }
+      })();
+      return true;
+    }
+    if (msg.action === "framegrab-frame") {
+      (async function () {
+        try { await fgDraw(msg.dataUrl); sendResponse({ ok: true }); }
+        catch (e) { sendResponse({ ok: false, error: String(e && e.message || e) }); }
+      })();
+      return true;
+    }
+    if (msg.action === "framegrab-stop") {
+      (async function () {
+        try {
+          if (!fg || !fg.rec) { sendResponse({ ok: false, error: "frame-grab not recording" }); return; }
+          var rec2 = fg.rec, chunks = fg.chunks, mime2 = fg.mime;
+          var stopped = new Promise(function (r) { rec2.onstop = r; });
+          try { rec2.stop(); } catch (e) {}
+          await stopped;
+          var blob = new Blob(chunks, { type: mime2.split(";")[0] });
+          fg = null;
+          sendResponse({ ok: blob.size > 0, blob_url: URL.createObjectURL(blob), format: mime2.indexOf("mp4") >= 0 ? "mp4" : "webm", error: blob.size ? undefined : "empty recording" });
+        } catch (e) { sendResponse({ ok: false, error: String(e && e.message || e) }); }
+      })();
+      return true;
+    }
+  });
+  async function fgDraw(dataUrl) {
+    if (!fg || !dataUrl) return;
+    var blob = await (await fetch(dataUrl)).blob();
+    var bmp = await createImageBitmap(blob);
+    if (fg.canvas.width !== bmp.width || fg.canvas.height !== bmp.height) { fg.canvas.width = bmp.width; fg.canvas.height = bmp.height; }
+    fg.ctx.fillStyle = "#000000";
+    fg.ctx.fillRect(0, 0, fg.canvas.width, fg.canvas.height);
+    fg.ctx.drawImage(bmp, 0, 0);
+    bmp.close();
+    if (fg.wm && fg.wm.enabled && fg.wm.text && typeof window.__mfDrawWatermark === "function") window.__mfDrawWatermark(fg.ctx, fg.canvas.width, fg.canvas.height, fg.wm);
+  }
 })();

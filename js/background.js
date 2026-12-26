@@ -192,21 +192,12 @@ var n=r("1fb5"),a=r("9152"),i=r("e3db");function o(){try{var e=new Uint8Array(1)
   }
     let frameRec = null;
   async function startFrameGrab(tabId, format, senderTabId, fileBase) {
-    const mime = format === "mp4" && self.MediaRecorder && MediaRecorder.isTypeSupported("video/mp4") ? "video/mp4" : "video/webm";
     const wm = (await getSettings()).watermark;
+    await ensureOffscreen();
     const firstUrl = await captureVisible(tabId, "jpeg");
-    const firstBmp = await createImageBitmap(await (await fetch(firstUrl)).blob());
-    const cv = new OffscreenCanvas(firstBmp.width, firstBmp.height);
-    const ctx = cv.getContext("2d");
-    ctx.drawImage(firstBmp, 0, 0);
-    firstBmp.close();
-    if (wm && wm.enabled && wm.text) mfDrawWatermark(ctx, cv.width, cv.height, wm);
-    const stream = cv.captureStream(30);
-    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8000000 });
-    const chunks = [];
-    rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-    rec.start(250);
-    frameRec = { tabId, format: mime.includes("mp4") ? "mp4" : "webm", senderTabId, fileBase: fileBase || null, recorder: rec, chunks, canvas: cv, ctx, wm, timer: null, stopped: false };
+    const resp = await chrome.runtime.sendMessage({ target: "mf-automation-offscreen", action: "framegrab-start", format, dataUrl: firstUrl, watermark: wm || null });
+    if (resp && resp.ok === false) throw new Error(resp.error || "frame-grab start failed");
+    frameRec = { tabId, format: (resp && resp.format) || format, senderTabId, fileBase: fileBase || null, timer: null, stopped: false };
     recState = { tabId, format: frameRec.format, senderTabId, fileBase: fileBase || null, mode: "framegrab" };
     await chrome.storage.local.set({ mfRecState: recState });
     logToTab(senderTabId, "recording started (frame-grab fallback, tab capture unavailable)");
@@ -214,12 +205,8 @@ var n=r("1fb5"),a=r("9152"),i=r("e3db");function o(){try{var e=new Uint8Array(1)
       if (!frameRec || frameRec.stopped) return;
       (async () => {
         try {
-          const url = await captureVisible(tabId, "jpeg");
-          const bmp = await createImageBitmap(await (await fetch(url)).blob());
-          if (cv.width !== bmp.width || cv.height !== bmp.height) { cv.width = bmp.width; cv.height = bmp.height; }
-          ctx.drawImage(bmp, 0, 0);
-          bmp.close();
-          if (wm && wm.enabled && wm.text) mfDrawWatermark(ctx, cv.width, cv.height, wm);
+          const u = await captureVisible(tabId, "jpeg");
+          await chrome.runtime.sendMessage({ target: "mf-automation-offscreen", action: "framegrab-frame", dataUrl: u });
         } catch (e) {}
       })();
     }, 550);
@@ -231,14 +218,13 @@ var n=r("1fb5"),a=r("9152"),i=r("e3db");function o(){try{var e=new Uint8Array(1)
     frameRec = null;
     fr.stopped = true;
     if (fr.timer) clearInterval(fr.timer);
-    const stoppedP = new Promise(r => { fr.recorder.onstop = r; });
-    try { fr.recorder.stop(); } catch (e) {}
-    await stoppedP;
-    const blob = new Blob(fr.chunks, { type: fr.format === "mp4" ? "video/mp4" : "video/webm" });
-    if (!blob.size) { logToTab(fr.senderTabId, "recording stop failed: frame-grab produced no data"); return false; }
-    const fname = (fr.fileBase ? String(fr.fileBase).replace(/[^a-zA-Z0-9._-]/g, "-") : "mf-recording-" + ts()) + "." + fr.format;
+    const resp = await chrome.runtime.sendMessage({ target: "mf-automation-offscreen", action: "framegrab-stop" }).catch(() => null);
+    if (!resp || !resp.blob_url) { logToTab(fr.senderTabId, "recording stop failed: " + (resp && resp.error ? resp.error : "no blob returned")); return false; }
+    const blob = await (await fetch(resp.blob_url)).blob();
+    const ext = resp.format === "mp4" ? "mp4" : "webm";
+    const fname = (fr.fileBase ? String(fr.fileBase).replace(/[^a-zA-Z0-9._-]/g, "-") : "mf-recording-" + ts()) + "." + ext;
     await download(await blobToDataUrl(blob), fname);
-    logToTab(fr.senderTabId, "recording saved " + fr.format + " (" + blob.size + " bytes, frame-grab)");
+    logToTab(fr.senderTabId, "recording saved " + ext + " (" + blob.size + " bytes, frame-grab)");
     return true;
   }
 async function startRecording(tabId, opts, senderTabId) {

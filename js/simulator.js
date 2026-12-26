@@ -155,6 +155,7 @@ function s(e){var t=Number(e.version.split(".")[0]);if(t>=2)e.mixin({beforeCreat
   }
 
   window.__mfMakeGifBytes = mfMakeGif;
+  window.__mfDrawWatermark = mfDrawWatermark;
     function mfDrawWatermark(ctx, W, H, wm) {
     if (!wm || !wm.text) return;
     var text = String(wm.text);

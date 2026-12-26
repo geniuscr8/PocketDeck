@@ -137,6 +137,7 @@
   }
 
   window.__mfMakeGifBytes = mfMakeGif;
+  window.__mfDrawWatermark = mfDrawWatermark;
     function mfDrawWatermark(ctx, W, H, wm) {
     if (!wm || !wm.text) return;
     var text = String(wm.text);
