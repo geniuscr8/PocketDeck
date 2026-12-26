@@ -254,7 +254,7 @@ async function startRecording(tabId, opts, senderTabId) {
       await sleep(900);
     }
     if (lastErr) {
-      const fgOk = await startFrameGrab(tabId, format, senderTabId, opts.fileBase || null).catch(() => false);
+      const fgOk = await startFrameGrab(tabId, format, senderTabId, opts.fileBase || null).catch(e => { logToTab(senderTabId, "frame-grab fallback failed: " + (e && e.message || e)); return false; });
       if (!fgOk) throw lastErr;
       if (opts.seconds) chrome.alarms.create("mf-auto-record-stop", { when: Date.now() + opts.seconds * 1000 });
       return;
