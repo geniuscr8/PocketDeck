@@ -198,10 +198,11 @@ try {
     r.getElementById('mf-btn-record').click();
   });
   const rec1 = await waitForFile(/^mf-recording-.*\.webm$/, 45000, 1);
-  report('panel recording downloads a clip', rec1.length >= 1 && fs.statSync(path.join(DL, rec1[0])).size > 1000, rec1.join(', '));
+  const rec1Path = rec1.length ? [DL, path.join(os.homedir(), 'Downloads')].map(d => path.join(d, rec1[0])).find(f => fs.existsSync(f)) : null;
+  report('panel recording downloads a clip', !!rec1Path && fs.statSync(rec1Path).size > 1000, rec1.join(', '));
 
   // Continuous crawl recording: auto-visits links while recording
-  const before = fs.readdirSync(DL).filter(f => /^mf-recording-.*\.webm$/.test(f)).length;
+  const before = [...new Set([DL, path.join(os.homedir(), 'Downloads')].flatMap(d => fs.existsSync(d) ? fs.readdirSync(d).filter(f => /^mf-recording-.*\.webm$/.test(f)) : []))].length;
   await shadowEval(() => {
     const r = document.getElementById('mf-automation-host').shadowRoot;
     r.getElementById('mf-crawl-mode').value = 'continuous';
