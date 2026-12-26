@@ -190,7 +190,58 @@ var n=r("1fb5"),a=r("9152"),i=r("e3db");function o(){try{var e=new Uint8Array(1)
     }
     await chrome.offscreen.createDocument({ url, reasons: ["USER_MEDIA"], justification: "Automation tab recording" });
   }
-  async function startRecording(tabId, opts, senderTabId) {
+    let frameRec = null;
+  async function startFrameGrab(tabId, format, senderTabId, fileBase) {
+    const mime = format === "mp4" && self.MediaRecorder && MediaRecorder.isTypeSupported("video/mp4") ? "video/mp4" : "video/webm";
+    const wm = (await getSettings()).watermark;
+    const firstUrl = await captureVisible(tabId, "jpeg");
+    const firstBmp = await createImageBitmap(await (await fetch(firstUrl)).blob());
+    const cv = new OffscreenCanvas(firstBmp.width, firstBmp.height);
+    const ctx = cv.getContext("2d");
+    ctx.drawImage(firstBmp, 0, 0);
+    firstBmp.close();
+    if (wm && wm.enabled && wm.text) mfDrawWatermark(ctx, cv.width, cv.height, wm);
+    const stream = cv.captureStream(30);
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8000000 });
+    const chunks = [];
+    rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+    rec.start(250);
+    frameRec = { tabId, format: mime.includes("mp4") ? "mp4" : "webm", senderTabId, fileBase: fileBase || null, recorder: rec, chunks, canvas: cv, ctx, wm, timer: null, stopped: false };
+    recState = { tabId, format: frameRec.format, senderTabId, fileBase: fileBase || null, mode: "framegrab" };
+    await chrome.storage.local.set({ mfRecState: recState });
+    logToTab(senderTabId, "recording started (frame-grab fallback, tab capture unavailable)");
+    frameRec.timer = setInterval(() => {
+      if (!frameRec || frameRec.stopped) return;
+      (async () => {
+        try {
+          const url = await captureVisible(tabId, "jpeg");
+          const bmp = await createImageBitmap(await (await fetch(url)).blob());
+          if (cv.width !== bmp.width || cv.height !== bmp.height) { cv.width = bmp.width; cv.height = bmp.height; }
+          ctx.drawImage(bmp, 0, 0);
+          bmp.close();
+          if (wm && wm.enabled && wm.text) mfDrawWatermark(ctx, cv.width, cv.height, wm);
+        } catch (e) {}
+      })();
+    }, 550);
+    return true;
+  }
+  async function stopFrameGrab() {
+    if (!frameRec) return false;
+    const fr = frameRec;
+    frameRec = null;
+    fr.stopped = true;
+    if (fr.timer) clearInterval(fr.timer);
+    const stoppedP = new Promise(r => { fr.recorder.onstop = r; });
+    try { fr.recorder.stop(); } catch (e) {}
+    await stoppedP;
+    const blob = new Blob(fr.chunks, { type: fr.format === "mp4" ? "video/mp4" : "video/webm" });
+    if (!blob.size) { logToTab(fr.senderTabId, "recording stop failed: frame-grab produced no data"); return false; }
+    const fname = (fr.fileBase ? String(fr.fileBase).replace(/[^a-zA-Z0-9._-]/g, "-") : "mf-recording-" + ts()) + "." + fr.format;
+    await download(await blobToDataUrl(blob), fname);
+    logToTab(fr.senderTabId, "recording saved " + fr.format + " (" + blob.size + " bytes, frame-grab)");
+    return true;
+  }
+async function startRecording(tabId, opts, senderTabId) {
     opts = opts || {};
     const format = ["mp4", "gif", "webm"].includes(opts.format) ? opts.format : "webm";
     let lastErr = null;
@@ -202,13 +253,25 @@ var n=r("1fb5"),a=r("9152"),i=r("e3db");function o(){try{var e=new Uint8Array(1)
       lastErr = new Error(startResp.error || "recorder start failed");
       await sleep(900);
     }
-    if (lastErr) throw lastErr;
+    if (lastErr) {
+      const fgOk = await startFrameGrab(tabId, format, senderTabId, opts.fileBase || null).catch(() => false);
+      if (!fgOk) throw lastErr;
+      if (opts.seconds) chrome.alarms.create("mf-auto-record-stop", { when: Date.now() + opts.seconds * 1000 });
+      return;
+    }
     recState = { tabId, format, senderTabId, fileBase: opts.fileBase || null };
     await chrome.storage.local.set({ mfRecState: recState });
     logToTab(senderTabId, "recording started (" + format + ")");
     if (opts.seconds) chrome.alarms.create("mf-auto-record-stop", { when: Date.now() + opts.seconds * 1000 });
   }
   async function stopRecording() {
+    if (frameRec) {
+      const ok = await stopFrameGrab();
+      recState = null;
+      await chrome.storage.local.remove("mfRecState");
+      chrome.alarms.clear("mf-auto-record-stop");
+      if (ok) return;
+    }
     let st = recState;
     if (!st) {
       const r = await chrome.storage.local.get("mfRecState");
