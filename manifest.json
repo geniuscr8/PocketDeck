@@ -15,7 +15,6 @@
     "contextMenus",
     "tabCapture",
     "offscreen",
-    "commands",
     "downloads",
     "alarms"
   ],
@@ -120,7 +119,6 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "spoofer.js",
         "assets/**/*",
         "fonts/icomoon.ttf",
         "css/**/*",
